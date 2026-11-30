@@ -59,7 +59,7 @@ jobs:
           - directory: extensions/notify
             vsix: hmcts-notify
           - directory: extensions/jenkins
-            vsix: dtsse-jenkins
+            vsix: hmcts-jenkins
             lint: true
     steps:
       - uses: actions/checkout@v7

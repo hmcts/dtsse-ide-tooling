@@ -11,7 +11,7 @@ Jenkins (`https://build.hmcts.net`) needs the VPN. The extension shows a "can't 
 
 ## Install
 
-Download `dtsse-jenkins.vsix` from the CI run's artifacts, then run **Extensions: Install from VSIX...**, or `code --install-extension dtsse-jenkins.vsix`.
+Download `hmcts-jenkins.vsix` from the CI run's artifacts, then run **Extensions: Install from VSIX...**, or `code --install-extension hmcts-jenkins.vsix`.
 
 ## Credentials
 
@@ -60,7 +60,7 @@ npm ci
 npm run lint
 npm run typecheck
 npm test          # vitest; 100% coverage required on src/core
-npm run package   # builds dist/extension.cjs and dtsse-jenkins.vsix
+npm run package   # builds dist/extension.cjs and hmcts-jenkins.vsix
 ```
 
 Logic lives in `src/core` (pure, no `vscode` import); `src/adapters` and `src/extension.ts` are thin VS Code wiring and are excluded from coverage.

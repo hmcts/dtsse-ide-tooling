@@ -1,5 +1,5 @@
 {
-  "name": "dtsse-jenkins",
+  "name": "hmcts-jenkins",
   "displayName": "HMCTS Jenkins",
   "description": "Watch HMCTS CFT Jenkins pipelines by team, get alerts when your pull request builds finish, and investigate failures with Claude.",
   "version": "0.1.0",
@@ -217,7 +217,7 @@
     "build": "npm run typecheck && node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
     "test": "vitest run --coverage",
-    "package": "npm run build && node scripts/check-bundle.mjs && vsce package --no-dependencies --out dtsse-jenkins.vsix && node scripts/check-vsix.mjs",
+    "package": "npm run build && node scripts/check-bundle.mjs && vsce package --no-dependencies --out hmcts-jenkins.vsix && node scripts/check-vsix.mjs",
     "vscode:prepublish": "npm run build"
   },
   "devDependencies": {
