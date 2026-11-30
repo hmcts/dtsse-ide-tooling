@@ -1,6 +1,6 @@
 {
-  "name": "hmcts-jenkins",
-  "displayName": "HMCTS Jenkins",
+  "name": "hmcts-builds",
+  "displayName": "HMCTS Builds",
   "description": "Watch HMCTS CFT Jenkins pipelines by team, get alerts when your pull request builds finish, and investigate failures with Claude.",
   "version": "0.1.0",
   "publisher": "hmcts",
@@ -39,7 +39,7 @@
       "activitybar": [
         {
           "id": "dtsseJenkins",
-          "title": "HMCTS Jenkins",
+          "title": "HMCTS Builds",
           "icon": "media/jenkins.svg"
         }
       ]
@@ -56,7 +56,7 @@
       {
         "view": "dtsseJenkins.pipelines",
         "when": "dtsseJenkins.state == noWorkspace",
-        "contents": "HMCTS Jenkins needs the cft-workspace: open a folder that contains a workspace.yaml listing the HMCTS repositories."
+        "contents": "HMCTS Builds needs the cft-workspace: open a folder that contains a workspace.yaml listing the HMCTS repositories."
       },
       {
         "view": "dtsseJenkins.pipelines",
@@ -73,49 +73,49 @@
       {
         "command": "dtsseJenkins.setCredentials",
         "title": "Set Credentials",
-        "category": "HMCTS Jenkins",
+        "category": "HMCTS Builds",
         "icon": "$(key)"
       },
       {
         "command": "dtsseJenkins.refresh",
         "title": "Refresh",
-        "category": "HMCTS Jenkins",
+        "category": "HMCTS Builds",
         "icon": "$(refresh)"
       },
       {
         "command": "dtsseJenkins.openInJenkins",
         "title": "Open in Jenkins",
-        "category": "HMCTS Jenkins",
+        "category": "HMCTS Builds",
         "icon": "$(link-external)"
       },
       {
         "command": "dtsseJenkins.copyLink",
         "title": "Copy Link",
-        "category": "HMCTS Jenkins",
+        "category": "HMCTS Builds",
         "icon": "$(copy)"
       },
       {
         "command": "dtsseJenkins.openPullRequest",
         "title": "Open Pull Request",
-        "category": "HMCTS Jenkins",
+        "category": "HMCTS Builds",
         "icon": "$(git-pull-request)"
       },
       {
         "command": "dtsseJenkins.investigate",
         "title": "Investigate with Claude",
-        "category": "HMCTS Jenkins",
+        "category": "HMCTS Builds",
         "icon": "$(sparkle)"
       },
       {
         "command": "dtsseJenkins.signInToGitHub",
         "title": "Sign in to GitHub",
-        "category": "HMCTS Jenkins",
+        "category": "HMCTS Builds",
         "icon": "$(github)"
       },
       {
         "command": "dtsseJenkins.openStatusBuild",
         "title": "Open Last Master Build",
-        "category": "HMCTS Jenkins"
+        "category": "HMCTS Builds"
       }
     ],
     "menus": {
@@ -166,7 +166,7 @@
       ]
     },
     "configuration": {
-      "title": "HMCTS Jenkins",
+      "title": "HMCTS Builds",
       "properties": {
         "dtsseJenkins.productViews": {
           "type": "object",
@@ -217,7 +217,7 @@
     "build": "npm run typecheck && node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
     "test": "vitest run --coverage",
-    "package": "npm run build && node scripts/check-bundle.mjs && vsce package --no-dependencies --out hmcts-jenkins.vsix && node scripts/check-vsix.mjs",
+    "package": "npm run build && node scripts/check-bundle.mjs && vsce package --no-dependencies --out hmcts-builds.vsix && node scripts/check-vsix.mjs",
     "vscode:prepublish": "npm run build"
   },
   "devDependencies": {
