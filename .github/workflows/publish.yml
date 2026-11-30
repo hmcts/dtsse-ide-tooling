@@ -43,7 +43,7 @@ jobs:
               ;;
             jenkins-vscode-v*)
               echo "EXTENSION_DIR=extensions/jenkins" >> "$GITHUB_ENV"
-              echo "VSIX=dtsse-jenkins.vsix" >> "$GITHUB_ENV"
+              echo "VSIX=hmcts-jenkins.vsix" >> "$GITHUB_ENV"
               ;;
             vscode-v*)
               echo "EXTENSION_DIR=extensions/template-preview" >> "$GITHUB_ENV"

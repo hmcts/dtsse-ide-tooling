@@ -53,7 +53,7 @@ jobs:
             matrix+=('{"name":"GOV.UK Notify Templates","directory":"extensions/notify","package":"packages/notify-tools","vsix":"hmcts-notify","tag_prefix":"notify-vscode-v","latest":false}')
           fi
           if touched extensions/jenkins package.json package-lock.json; then
-            matrix+=('{"name":"HMCTS Jenkins","directory":"extensions/jenkins","package":"","vsix":"dtsse-jenkins","tag_prefix":"jenkins-vscode-v","latest":false}')
+            matrix+=('{"name":"HMCTS Jenkins","directory":"extensions/jenkins","package":"","vsix":"hmcts-jenkins","tag_prefix":"jenkins-vscode-v","latest":false}')
           fi
           json="[$(IFS=,; echo "${matrix[*]}")]"
           echo "releasing: ${json}"
