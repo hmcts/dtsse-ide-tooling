@@ -90,7 +90,6 @@ class BacklogSession {
         board: this.board,
         sections: sprints.map((sprint, index) => ({ sprint, issues: sections[index] ?? [] })),
         backlog: backlog ?? [],
-        site: service.site,
       };
       this.host.post({ type: 'init', view });
     } catch (error) {

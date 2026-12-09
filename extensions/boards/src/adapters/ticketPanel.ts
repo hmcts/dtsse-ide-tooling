@@ -161,7 +161,6 @@ class TicketSession {
         priorities,
         sprints: await this.deps.sprintsFor(this.key, this.boardId).catch(() => []),
         me,
-        site: service.site,
       };
       this.host.post({ type: 'init', view });
       if (!this.remembered) {

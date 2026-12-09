@@ -306,6 +306,34 @@ describe('JiraApi siteHost', () => {
     const client = fakeClient(when('jira workitem query', () => data({ issues: [] })));
     expect(await new JiraApi(client).siteHost()).toBeUndefined();
   });
+
+  it('shares one call between concurrent callers', async () => {
+    const client = fakeClient(
+      when('jira workitem query', () => {
+        client.reportedSite = 'probed.example.net';
+        return data({ issues: [] });
+      }),
+    );
+    const api = new JiraApi(client);
+    const sites = await Promise.all([api.siteHost(), api.siteHost()]);
+    expect(sites).toEqual(['probed.example.net', 'probed.example.net']);
+    expect(client.calls).toHaveLength(1);
+  });
+
+  it('probes again after a failure', async () => {
+    let attempts = 0;
+    const client = fakeClient(
+      when('jira workitem query', () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('offline');
+        client.reportedSite = 'probed.example.net';
+        return data({ issues: [] });
+      }),
+    );
+    const api = new JiraApi(client);
+    await expect(api.siteHost()).rejects.toThrow('offline');
+    expect(await api.siteHost()).toBe('probed.example.net');
+  });
 });
 
 describe('JiraApi history', () => {

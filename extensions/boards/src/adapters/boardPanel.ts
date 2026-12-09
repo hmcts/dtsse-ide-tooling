@@ -213,7 +213,6 @@ class BoardSession {
         quickFilters: this.quickFilters,
         activeFilters: this.activeFilters,
         issues,
-        site: this.deps.service.site,
         now: new Date().toISOString(),
       };
       this.host.post({ type: 'init', view });
