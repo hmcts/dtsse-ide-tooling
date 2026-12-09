@@ -22,6 +22,8 @@ concurrency:
 
 jobs:
   publish:
+    # jetbrains-release.yml publishes the JetBrains plugins.
+    if: ${{ !startsWith(inputs.tag || github.event.release.tag_name, 'jetbrains-') }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ inputs.tag || github.event.release.tag_name }}
