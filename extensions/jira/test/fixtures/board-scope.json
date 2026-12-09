@@ -1,0 +1,131 @@
+{
+  "apiVersion": "v2",
+  "command": "jira.board.scope.query",
+  "request": {
+    "boardId": "718",
+    "site": "hmcts.atlassian.net"
+  },
+  "data": {
+    "id": 718,
+    "name": "Cath Scrum Board",
+    "type": "scrum",
+    "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/agile/1.0/board/718/configuration",
+    "location": {
+      "type": "project",
+      "key": "VIBE",
+      "id": "10120",
+      "self": "https://hmcts.atlassian.net/rest/api/2/project/10120",
+      "name": "Vibe-Coding Enablement"
+    },
+    "filter": {
+      "id": "11079",
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/filter/11079"
+    },
+    "columnConfig": {
+      "columns": [
+        {
+          "name": "To Do",
+          "statuses": [
+            {
+              "id": "10197",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10197"
+            },
+            {
+              "id": "10004",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10004"
+            }
+          ]
+        },
+        {
+          "name": "In Progress",
+          "statuses": [
+            {
+              "id": "10198",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10198"
+            },
+            {
+              "id": "10300",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10300"
+            },
+            {
+              "id": "3",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/3"
+            },
+            {
+              "id": "10085",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10085"
+            }
+          ]
+        },
+        {
+          "name": "Code Review",
+          "statuses": [
+            {
+              "id": "10045",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10045"
+            }
+          ]
+        },
+        {
+          "name": "Ready for test",
+          "statuses": [
+            {
+              "id": "10064",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10064"
+            }
+          ]
+        },
+        {
+          "name": "In test",
+          "statuses": [
+            {
+              "id": "10015",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10015"
+            }
+          ]
+        },
+        {
+          "name": "Ready for sign off",
+          "statuses": [
+            {
+              "id": "10048",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10048"
+            }
+          ]
+        },
+        {
+          "name": "Done",
+          "statuses": [
+            {
+              "id": "6",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/6"
+            }
+          ]
+        }
+      ],
+      "constraintType": "none"
+    },
+    "estimation": {
+      "type": "field",
+      "field": {
+        "fieldId": "customfield_10034",
+        "displayName": "Story Points"
+      }
+    },
+    "ranking": {
+      "rankCustomFieldId": 10019
+    }
+  },
+  "meta": {
+    "resourceClass": "entity",
+    "sourceMode": "native",
+    "resourceType": "jira.board-scope",
+    "backend": "agg",
+    "meta": {
+      "resourceClass": "entity",
+      "sourceMode": "rest",
+      "apiVersion": "agile-v1",
+      "resourceType": "jira.board-scope"
+    }
+  }
+}

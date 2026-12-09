@@ -1,0 +1,28 @@
+{
+  "apiVersion": "v2",
+  "command": "user-search.query",
+  "request": {
+    "site": "hmcts.atlassian.net",
+    "name": "Linus",
+    "email": null,
+    "compact": false,
+    "includeSlack": false,
+    "limit": 20
+  },
+  "data": [
+    {
+      "accountId": "712020:00000000-0000-4000-8000-000000000001",
+      "userAri": "ari:cloud:identity::user/712020:00000000-0000-4000-8000-000000000001",
+      "name": "Alex Morgan",
+      "email": "user1@example.test",
+      "sources": ["confluence_searchUser", "jira-rest"]
+    }
+  ],
+  "meta": {
+    "resourceClass": "relation",
+    "sourceMode": "mixed",
+    "resourceType": "user-search",
+    "backend": "mixed",
+    "resultCount": 1
+  }
+}
