@@ -3,8 +3,11 @@ package uk.gov.hmcts.builds.ide
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.util.EnvironmentUtil
+import uk.gov.hmcts.ide.common.resolveExecutable
 import java.io.IOException
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 object GitHubAuth {
     /** Asks for a token and saves it, then restarts the alerts so they use it. Must run on the EDT. */
@@ -24,20 +27,26 @@ object GitHubAuth {
             ?: listOf("GITHUB_TOKEN", "GH_TOKEN").firstNotNullOfOrNull { EnvironmentUtil.getValue(it)?.takeIf(String::isNotBlank) }
             ?: ghCliToken()
 
-    private fun ghCliToken(): String? =
-        try {
-            val process = ProcessBuilder("gh", "auth", "token").also { it.environment().putAll(EnvironmentUtil.getEnvironmentMap()) }.start()
+    private fun ghCliToken(): String? {
+        val executable = resolveExecutable("gh", EnvironmentUtil.getValue("PATH")) ?: return null
+        return try {
+            val process =
+                ProcessBuilder(executable, "auth", "token")
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .also { it.environment().putAll(EnvironmentUtil.getEnvironmentMap()) }
+                    .start()
             process.outputStream.close()
-            val output = process.inputStream.bufferedReader().use { it.readText() }
-            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+            val output = CompletableFuture.supplyAsync { process.inputStream.bufferedReader().use { it.readText() } }
+            try {
+                val text = output.get(10, TimeUnit.SECONDS)
+                if (process.waitFor(10, TimeUnit.SECONDS) && process.exitValue() == 0) text.trim().takeIf { it.isNotEmpty() } else null
+            } catch (_: TimeoutException) {
+                null
+            } finally {
                 process.destroyForcibly()
-                null
-            } else if (process.exitValue() == 0) {
-                output.trim().takeIf { it.isNotEmpty() }
-            } else {
-                null
             }
         } catch (_: IOException) {
             null
         }
+    }
 }

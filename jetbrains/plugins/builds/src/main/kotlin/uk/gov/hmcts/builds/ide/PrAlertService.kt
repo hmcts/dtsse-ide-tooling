@@ -20,6 +20,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import uk.gov.hmcts.builds.core.AlertDetail
 import uk.gov.hmcts.builds.core.FinishedEvent
 import uk.gov.hmcts.builds.core.GitHubError
@@ -51,6 +53,7 @@ class PrAlertService(private val scope: CoroutineScope) : Disposable {
     private val log = logger<PrAlertService>()
     private val store = AlertStateStore.getInstance()
     private var job: Job? = null
+    private val pollLock = Mutex()
 
     init {
         ApplicationManager.getApplication().messageBus.connect(this).subscribe(BuildsSettings.CHANGED, BuildsSettings.Listener { restart() })
@@ -67,7 +70,7 @@ class PrAlertService(private val scope: CoroutineScope) : Disposable {
             while (isActive) {
                 val next =
                     try {
-                        withContext(Dispatchers.IO) { poll() }
+                        withContext(Dispatchers.IO) { pollLock.withLock { poll() } }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

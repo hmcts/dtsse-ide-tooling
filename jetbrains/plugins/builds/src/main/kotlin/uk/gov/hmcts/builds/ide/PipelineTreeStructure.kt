@@ -15,6 +15,8 @@ import uk.gov.hmcts.builds.core.MessageNode
 import uk.gov.hmcts.builds.core.Node
 import uk.gov.hmcts.builds.core.PipelineLoader
 import uk.gov.hmcts.builds.core.presentationOf
+import uk.gov.hmcts.builds.core.subtreeOf
+import kotlin.coroutines.cancellation.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 
 /** The element the tree holds for a row; its [node] is replaced in place as fresh data arrives. */
@@ -86,7 +88,8 @@ class PipelineTreeStructure(
             try {
                 val children = fetch(row)
                 val fresh = children.map { child -> rows.computeIfAbsent(child.key) { Row(child) }.also { it.node = child } }
-                entries[row] = Entry(fresh, requested)
+                val previous = entries.put(row, Entry(fresh, requested))
+                if (previous != null) prune(previous.children - fresh.toSet())
                 if (row === root) {
                     hasLoadedRoots = true
                     rootCount = fresh.size
@@ -100,17 +103,29 @@ class PipelineTreeStructure(
         }
     }
 
+    private fun prune(removed: List<Row>) {
+        for (dropped in subtreeOf(removed) { entries[it]?.children.orEmpty() }) {
+            entries.remove(dropped)
+            dropped.node?.let { rows.remove(it.key, dropped) }
+        }
+    }
+
     private fun fetch(row: Row): List<Node> {
-        if (workspace.root == null) return emptyList()
-        val client = jenkins.client() ?: return emptyList()
-        val loader = PipelineLoader(client, jenkins.baseUrl, workspace.repos, BuildsSettings.getInstance().state.productViews)
         val node = row.node
         return try {
+            if (workspace.root == null) return emptyList()
+            val client = jenkins.client() ?: return emptyList()
+            val loader = PipelineLoader(client, jenkins.baseUrl, workspace.repos, BuildsSettings.getInstance().state.productViews)
             val children = if (node == null) loader.roots() else loader.children(node)
             if (node == null) jenkins.markReady()
             children
         } catch (e: JenkinsError) {
             if (jenkins.handleError(e) && node != null) listOf(MessageNode(PipelineLoader.NO_JOB, node.key)) else emptyList()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.warn("Could not load the children of ${node?.key}", e)
+            listOf(MessageNode("Could not load: ${e.message ?: e.javaClass.simpleName}", node?.key ?: "root"))
         }
     }
 
@@ -130,6 +145,7 @@ class PipelineTreeStructure(
         override fun update(presentation: PresentationData) {
             val node = row.node ?: return
             val shown = presentationOf(node, System.currentTimeMillis())
+            presentation.presentableText = shown.text
             presentation.addText(shown.text, SimpleTextAttributes.REGULAR_ATTRIBUTES)
             if (shown.description.isNotEmpty()) presentation.addText("  ${shown.description}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
             presentation.setIcon(BuildIcons.of(shown.icon))
