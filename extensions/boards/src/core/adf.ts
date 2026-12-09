@@ -167,7 +167,7 @@ function htmlNode(node: AdfNode): string {
   }
 }
 
-/** Renders an the ticket document format document to HTML that is safe to assign to innerHTML. */
+/** Renders a site's rich-text document format (ADF) document to HTML that is safe to assign to innerHTML. */
 export function adfToHtml(doc: unknown): string {
   const node = asNode(doc);
   return node ? htmlNode(node) : '';
@@ -303,7 +303,7 @@ function markdownBlock(node: AdfNode, ordinal = 0): string {
   }
 }
 
-/** Renders an the ticket document format document as markdown, for editing. Structure ticket markdown cannot hold is flattened. */
+/** Renders a site's rich-text document format (ADF) document as markdown, for editing. Structure that markdown cannot hold is flattened. */
 export function adfToMarkdown(doc: unknown): string {
   const node = asNode(doc);
   return node

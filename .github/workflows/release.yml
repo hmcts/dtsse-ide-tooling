@@ -57,7 +57,7 @@ jobs:
             matrix+=('{"name":"HMCTS CFT Builds","directory":"extensions/jenkins","package":"","vsix":"hmcts-cft-builds","tag_prefix":"jenkins-vscode-v","latest":false}')
           fi
           if touched extensions/boards package.json package-lock.json; then
-            matrix+=('{"name":"HMCTS Boards","directory":"extensions/boards","package":"","vsix":"hmcts-boards","tag_prefix":"jira-vscode-v","latest":false}')
+            matrix+=('{"name":"HMCTS Boards","directory":"extensions/boards","package":"","vsix":"hmcts-boards","tag_prefix":"boards-vscode-v","latest":false}')
           fi
           json="[$(IFS=,; echo "${matrix[*]}")]"
           echo "releasing: ${json}"

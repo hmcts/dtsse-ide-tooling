@@ -142,7 +142,7 @@ function descriptionBlock(): HTMLElement {
       el(
         'div',
         { class: 'muted' },
-        'Markdown. Formatting the ticket markdown cannot hold is flattened when you save.',
+        'Markdown. Formatting that markdown cannot hold is flattened when you save.',
       ),
       area,
       el('div', { class: 'actions' }, cancel, save),

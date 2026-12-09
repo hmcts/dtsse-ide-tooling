@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to publish, such as vscode-v0.1.42 (HMCTS Template Preview), notify-vscode-v0.1.42 (GOV.UK Notify Templates), jenkins-vscode-v0.1.42 (HMCTS CFT Builds) or jira-vscode-v0.1.42 (HMCTS Boards)
+        description: Release tag to publish, such as vscode-v0.1.42 (HMCTS Template Preview), notify-vscode-v0.1.42 (GOV.UK Notify Templates), jenkins-vscode-v0.1.42 (HMCTS CFT Builds) or boards-vscode-v0.1.42 (HMCTS Boards)
         required: true
         type: string
   # Releases made with GITHUB_TOKEN trigger no workflows, so release.yml dispatches this one;
@@ -45,7 +45,7 @@ jobs:
               echo "EXTENSION_DIR=extensions/jenkins" >> "$GITHUB_ENV"
               echo "VSIX=hmcts-cft-builds.vsix" >> "$GITHUB_ENV"
               ;;
-            jira-vscode-v*)
+            boards-vscode-v*)
               echo "EXTENSION_DIR=extensions/boards" >> "$GITHUB_ENV"
               echo "VSIX=hmcts-boards.vsix" >> "$GITHUB_ENV"
               ;;
@@ -54,7 +54,7 @@ jobs:
               echo "VSIX=hmcts-template-preview.vsix" >> "$GITHUB_ENV"
               ;;
             *)
-              echo "::error::Unknown tag '${TAG}': expected vscode-v<version> (HMCTS Template Preview), notify-vscode-v<version> (GOV.UK Notify Templates), jenkins-vscode-v<version> (HMCTS CFT Builds) or jira-vscode-v<version> (HMCTS Boards)."
+              echo "::error::Unknown tag '${TAG}': expected vscode-v<version> (HMCTS Template Preview), notify-vscode-v<version> (GOV.UK Notify Templates), jenkins-vscode-v<version> (HMCTS CFT Builds) or boards-vscode-v<version> (HMCTS Boards)."
               exit 1
               ;;
           esac

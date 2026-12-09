@@ -7,7 +7,7 @@ import { Auth } from './auth';
 import { execRunner } from './runner';
 import { readSettings } from './settings';
 
-/** The twg client, the the site calls built on it and the sign-in state, shared by the tree and the webviews. */
+/** The twg client, the twg calls built on it and the sign-in state, shared by the tree and the webviews. */
 export class JiraService implements vscode.Disposable {
   readonly client: TwgClient;
   readonly api: JiraApi;
@@ -32,7 +32,7 @@ export class JiraService implements vscode.Disposable {
     return this.me;
   }
 
-  /** Runs a the site call, reporting a sign-in problem to the user and logging any failure before rethrowing it. */
+  /** Runs a twg call, reporting a sign-in problem to the user and logging any failure before rethrowing it. */
   async guard<T>(label: string, task: () => Promise<T>): Promise<T> {
     try {
       return await task();

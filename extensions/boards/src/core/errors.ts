@@ -15,7 +15,7 @@ export function isAuthError(error: unknown): boolean {
   return error instanceof TwgError && error.kind === 'auth';
 }
 
-/** the site saying the issue does not exist or cannot be seen, as opposed to a transient or unrelated failure. */
+/** The site saying the issue does not exist or cannot be seen, as opposed to a transient or unrelated failure. */
 export function isMissingIssueError(error: unknown): boolean {
   if (!(error instanceof TwgError) || error.kind !== 'command') return false;
   return (
