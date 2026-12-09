@@ -33,7 +33,7 @@ class JsonTest {
         assertNull(JsonTree.parse("{\"a\": }"))
     }
 
-    
+    @Test
     fun acceptsStrictScalars() {
         for (text in listOf("5", "-1.5e3", "true", "null", "\"x\"", " [] ")) assertNotNull(JsonTree.parse(text), text)
     }
