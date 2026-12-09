@@ -1,4 +1,3 @@
-import { scrubAgentEnv } from './env';
 import { TwgError } from './errors';
 import { normaliseSite } from './site';
 
@@ -9,7 +8,6 @@ export interface RunResult {
 }
 
 export interface RunOptions {
-  env: NodeJS.ProcessEnv;
   timeoutMs: number;
 }
 
@@ -41,7 +39,6 @@ export interface TwgClient {
 export interface TwgClientOptions {
   runner: Runner;
   twgPath?: () => string;
-  env?: () => NodeJS.ProcessEnv;
   maxConcurrent?: number;
   refreshEveryMs?: number;
   timeoutMs?: number;
@@ -98,7 +95,6 @@ function isAuthFailure(error: NonNullable<Envelope['error']>): boolean {
 
 export function createTwgClient(options: TwgClientOptions): TwgClient {
   const twgPath = options.twgPath ?? (() => 'twg');
-  const baseEnv = options.env ?? (() => process.env);
   const pool = new Semaphore(options.maxConcurrent ?? 4);
   const refreshEveryMs = options.refreshEveryMs ?? 5 * 60_000;
   const timeoutMs = options.timeoutMs ?? 60_000;
@@ -110,7 +106,7 @@ export function createTwgClient(options: TwgClientOptions): TwgClient {
 
   const exec = async (args: readonly string[]): Promise<RunResult> => {
     try {
-      return await options.runner(twgPath(), args, { env: scrubAgentEnv(baseEnv()), timeoutMs });
+      return await options.runner(twgPath(), args, { timeoutMs });
     } catch (error) {
       if (error instanceof TwgError) throw error;
       const code = (error as NodeJS.ErrnoException).code;
