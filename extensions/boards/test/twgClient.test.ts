@@ -41,6 +41,21 @@ describe('twgClient', () => {
     ]);
   });
 
+  it('captures the site from the first response that names one', async () => {
+    const answers = [
+      ok({}),
+      ok({}, { request: { site: 'first.example.net' } }),
+      ok({}, { request: { site: 'second.example.net' } }),
+    ];
+    const { client } = setup(() => answers.shift() ?? ok({}));
+    expect(client.site()).toBeUndefined();
+    await client.call(['x']);
+    expect(client.site()).toBeUndefined();
+    await client.call(['x']);
+    await client.call(['x']);
+    expect(client.site()).toBe('first.example.net');
+  });
+
   it('returns page info', async () => {
     const { client } = setup(() => ok({ issues: [] }, { pageInfo: { hasNextPage: true, nextCursor: 'c' } }));
     expect((await client.call(['x'])).pageInfo).toEqual({ hasNextPage: true, nextCursor: 'c' });

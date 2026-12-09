@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import { errorText } from '../core/errors';
+import { boardUrl, browseUrl } from '../core/format';
 import { JiraApi } from '../core/jiraApi';
+import { resolveSite } from '../core/site';
 import { createTwgClient, type TwgClient } from '../core/twgClient';
 import type { JiraUser } from '../core/types';
 import { Auth } from './auth';
@@ -20,8 +22,43 @@ export class JiraService implements vscode.Disposable {
     this.auth = new Auth(this.client);
   }
 
+  /** The site known so far, or empty before twg has answered. */
   get site(): string {
-    return readSettings().site;
+    return resolveSite(readSettings().site, this.client.site()) ?? '';
+  }
+
+  /** The site for a link, asking twg when nothing has been read yet. */
+  async siteHost(): Promise<string | undefined> {
+    const override = resolveSite(readSettings().site, undefined);
+    if (override) return override;
+    try {
+      return await this.api.siteHost();
+    } catch {
+      return undefined;
+    }
+  }
+
+  async openLink(url: Promise<string | undefined>): Promise<void> {
+    const target = await url;
+    if (target) await vscode.env.openExternal(vscode.Uri.parse(target));
+  }
+
+  async ticketLink(key: string): Promise<string | undefined> {
+    const site = await this.siteHost();
+    if (!site) {
+      void vscode.window.showWarningMessage('Sign in to twg first.');
+      return undefined;
+    }
+    return browseUrl(site, key);
+  }
+
+  async boardLink(projectKey: string | undefined, boardId: number): Promise<string | undefined> {
+    const site = await this.siteHost();
+    if (!site) {
+      void vscode.window.showWarningMessage('Sign in to twg first.');
+      return undefined;
+    }
+    return boardUrl(site, projectKey, boardId);
   }
 
   currentUser(): Promise<JiraUser | undefined> {

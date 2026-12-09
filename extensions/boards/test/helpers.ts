@@ -10,10 +10,12 @@ type Handler = (args: readonly string[]) => TwgResult<unknown> | undefined;
 /** A client that answers from a list of handlers and records every call. */
 export function fakeClient(
   ...handlers: Handler[]
-): TwgClient & { calls: { args: readonly string[]; options?: CallOptions }[] } {
+): TwgClient & { calls: { args: readonly string[]; options?: CallOptions }[]; reportedSite?: string } {
   const calls: { args: readonly string[]; options?: CallOptions }[] = [];
-  return {
+  const client = {
     calls,
+    reportedSite: undefined as string | undefined,
+    site: () => client.reportedSite,
     async call<T>(args: readonly string[], options?: CallOptions): Promise<TwgResult<T>> {
       calls.push({ args, options });
       for (const handler of handlers) {
@@ -26,6 +28,7 @@ export function fakeClient(
       return true;
     },
   };
+  return client;
 }
 
 export const when =

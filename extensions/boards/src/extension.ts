@@ -4,11 +4,9 @@ import { BoardPanels } from './adapters/boardPanel';
 import { BoardDirectory } from './adapters/boards';
 import { CardActions } from './adapters/cardActions';
 import { JiraService } from './adapters/service';
-import { readSettings } from './adapters/settings';
 import { TicketPanels } from './adapters/ticketPanel';
 import { JiraTree, type Node, RecentTickets } from './adapters/tree';
 import { parseCardContext } from './core/cardContext';
-import { boardUrl, browseUrl } from './core/format';
 import { isIssueKey } from './core/messages';
 import type { BoardRef, Sprint } from './core/types';
 
@@ -62,14 +60,13 @@ export function activate(context: vscode.ExtensionContext): void {
     return picked?.board;
   };
 
-  const openUrl = (url: string) => vscode.env.openExternal(vscode.Uri.parse(url));
-  const urlOf = (arg: unknown): string | undefined => {
+  const urlOf = (arg: unknown): Promise<string | undefined> => {
     const card = parseCardContext(arg);
-    if (card) return browseUrl(readSettings().site, card.issueKey);
+    if (card) return service.ticketLink(card.issueKey);
     const node = arg as Node | undefined;
-    if (node?.kind === 'issue') return browseUrl(readSettings().site, node.key);
+    if (node?.kind === 'issue') return service.ticketLink(node.key);
     const board = nodeBoard(node);
-    return board ? boardUrl(readSettings().site, board.projectKey, board.id) : undefined;
+    return board ? service.boardLink(board.projectKey, board.id) : Promise.resolve(undefined);
   };
 
   const view = vscode.window.createTreeView('hmctsBoards.tree', { treeDataProvider: tree });
@@ -124,13 +121,12 @@ export function activate(context: vscode.ExtensionContext): void {
       const normalised = key?.trim().toUpperCase();
       if (normalised && isIssueKey(normalised)) openTicket(normalised, card?.boardId);
     }),
-    vscode.commands.registerCommand('hmctsBoards.openInBrowser', (arg?: unknown) => {
-      const url = urlOf(arg);
-      if (url) void openUrl(url);
-    }),
+    vscode.commands.registerCommand('hmctsBoards.openInBrowser', (arg?: unknown) =>
+      service.openLink(urlOf(arg)),
+    ),
     ...cardActions.register(),
     vscode.commands.registerCommand('hmctsBoards.copyLink', async (arg?: unknown) => {
-      const url = urlOf(arg);
+      const url = await urlOf(arg);
       if (url) await vscode.env.clipboard.writeText(url);
     }),
   );

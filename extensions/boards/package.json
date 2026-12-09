@@ -362,8 +362,8 @@
         },
         "hmctsBoards.site": {
           "type": "string",
-          "default": "hmcts.atlassian.net",
-          "markdownDescription": "Site host name, used for links such as Open in Browser."
+          "default": "",
+          "markdownDescription": "Site host name for links. Leave empty to use the site twg is signed in to."
         },
         "hmctsBoards.boards": {
           "type": "array",

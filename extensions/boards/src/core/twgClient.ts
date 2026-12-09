@@ -1,5 +1,6 @@
 import { scrubAgentEnv } from './env';
 import { TwgError } from './errors';
+import { normaliseSite } from './site';
 
 export interface RunResult {
   stdout: string;
@@ -33,6 +34,8 @@ export interface CallOptions {
 export interface TwgClient {
   call<T = unknown>(args: readonly string[], options?: CallOptions): Promise<TwgResult<T>>;
   isSignedIn(): Promise<boolean>;
+  /** The site named by the first successful response that carried one. */
+  site(): string | undefined;
 }
 
 export interface TwgClientOptions {
@@ -72,6 +75,7 @@ class Semaphore {
 interface Envelope {
   data?: unknown;
   pageInfo?: PageInfo;
+  request?: { site?: unknown };
   ok?: boolean;
   error?: { code?: string; kind?: string; message?: string; statusCode?: number };
 }
@@ -100,6 +104,7 @@ export function createTwgClient(options: TwgClientOptions): TwgClient {
   const timeoutMs = options.timeoutMs ?? 60_000;
   const now = options.now ?? Date.now;
   const writeTails = new Map<string, Promise<unknown>>();
+  let site: string | undefined;
   let refreshing: Promise<void> | undefined;
   let refreshedAt = Number.NEGATIVE_INFINITY;
 
@@ -149,6 +154,7 @@ export function createTwgClient(options: TwgClientOptions): TwgClient {
     }
     if (!envelope)
       throw new TwgError('parse', 'twg returned output that is not JSON.', { exitCode: result.exitCode });
+    site ??= normaliseSite(envelope.request?.site);
     return { data: envelope.data as T, pageInfo: envelope.pageInfo ?? undefined };
   };
 
@@ -168,6 +174,8 @@ export function createTwgClient(options: TwgClientOptions): TwgClient {
       });
       return run;
     },
+
+    site: () => site,
 
     async isSignedIn(): Promise<boolean> {
       try {
