@@ -16,6 +16,10 @@ Developer notes, not shipped in the extension.
 
 Transitions name their target status (`toName`) but not its id, so a drop is matched to a column by status name.
 
+## Environment for twg
+
+twg changes its output format when it sees agent-related variables in the environment. The extension passes it a copy of the environment without them (`src/core/env.ts`) so it always gets JSON; SSH and GPG agent variables are kept.
+
 ## Build and test
 
 ```sh

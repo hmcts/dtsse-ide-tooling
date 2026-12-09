@@ -1,7 +1,6 @@
 import * as vscode from 'vscode';
 import { chooseMove, columnForTransition, columnIndexOf } from '../core/board';
 import { errorText } from '../core/errors';
-import { browseUrl } from '../core/format';
 import { boardJql } from '../core/jql';
 import { type BoardToHost, type BoardView, type HostToBoard, parseBoardMessage } from '../core/messages';
 import { IssueCache } from '../core/poll';
@@ -154,7 +153,7 @@ class BoardSession {
       case 'openBacklog':
         return this.deps.openBacklog(this.board.id);
       case 'openInBrowser':
-        void vscode.env.openExternal(vscode.Uri.parse(browseUrl(readSettings().site, message.key)));
+        void this.deps.service.openLink(this.deps.service.ticketLink(message.key));
     }
   }
 
@@ -214,7 +213,6 @@ class BoardSession {
         quickFilters: this.quickFilters,
         activeFilters: this.activeFilters,
         issues,
-        site: readSettings().site,
         now: new Date().toISOString(),
       };
       this.host.post({ type: 'init', view });

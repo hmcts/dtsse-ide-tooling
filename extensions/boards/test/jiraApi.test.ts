@@ -282,6 +282,60 @@ describe('JiraApi', () => {
   });
 });
 
+describe('JiraApi siteHost', () => {
+  it('uses the site already captured without calling twg', async () => {
+    const client = fakeClient();
+    client.reportedSite = 'known.example.net';
+    expect(await new JiraApi(client).siteHost()).toBe('known.example.net');
+    expect(client.calls).toHaveLength(0);
+  });
+
+  it('makes one read-only call when no site is known yet', async () => {
+    const client = fakeClient(
+      when('jira workitem query', () => {
+        client.reportedSite = 'probed.example.net';
+        return data({ issues: [] });
+      }),
+    );
+    expect(await new JiraApi(client).siteHost()).toBe('probed.example.net');
+    expect(client.calls).toHaveLength(1);
+    expect(client.calls[0]?.args.slice(0, 3)).toEqual(['jira', 'workitem', 'query']);
+  });
+
+  it('stays unknown when the probe reports no site', async () => {
+    const client = fakeClient(when('jira workitem query', () => data({ issues: [] })));
+    expect(await new JiraApi(client).siteHost()).toBeUndefined();
+  });
+
+  it('shares one call between concurrent callers', async () => {
+    const client = fakeClient(
+      when('jira workitem query', () => {
+        client.reportedSite = 'probed.example.net';
+        return data({ issues: [] });
+      }),
+    );
+    const api = new JiraApi(client);
+    const sites = await Promise.all([api.siteHost(), api.siteHost()]);
+    expect(sites).toEqual(['probed.example.net', 'probed.example.net']);
+    expect(client.calls).toHaveLength(1);
+  });
+
+  it('probes again after a failure', async () => {
+    let attempts = 0;
+    const client = fakeClient(
+      when('jira workitem query', () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('offline');
+        client.reportedSite = 'probed.example.net';
+        return data({ issues: [] });
+      }),
+    );
+    const api = new JiraApi(client);
+    await expect(api.siteHost()).rejects.toThrow('offline');
+    expect(await api.siteHost()).toBe('probed.example.net');
+  });
+});
+
 describe('JiraApi history', () => {
   const entry = (n: number) => ({ id: String(n), author: { displayName: 'A' }, created: '', items: [] });
   const pages = (total: number, size: number) =>

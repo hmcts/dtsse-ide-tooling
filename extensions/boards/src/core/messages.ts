@@ -23,7 +23,6 @@ export interface BoardView {
   quickFilters: QuickFilter[];
   activeFilters: number[];
   issues: Issue[];
-  site: string;
   now: string;
 }
 
@@ -63,7 +62,6 @@ export interface TicketView {
   priorities: Priority[];
   sprints: Sprint[];
   me?: JiraUser;
-  site: string;
 }
 
 export type HostToTicket =
@@ -107,7 +105,6 @@ export interface BacklogView {
   board: BoardRef;
   sections: BacklogSection[];
   backlog: Issue[];
-  site: string;
 }
 
 export type HostToBacklog =

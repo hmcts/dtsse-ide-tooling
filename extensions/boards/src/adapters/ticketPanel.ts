@@ -1,6 +1,5 @@
 import * as vscode from 'vscode';
 import { errorText } from '../core/errors';
-import { browseUrl } from '../core/format';
 import type { IssuePatch } from '../core/jiraApi';
 import {
   type HostToTicket,
@@ -128,7 +127,7 @@ class TicketSession {
       case 'openTicket':
         return this.openOther(message.key, this.boardId);
       case 'openInBrowser':
-        void vscode.env.openExternal(vscode.Uri.parse(browseUrl(this.deps.service.site, this.key)));
+        void this.deps.service.openLink(this.deps.service.ticketLink(this.key));
     }
   }
 
@@ -162,7 +161,6 @@ class TicketSession {
         priorities,
         sprints: await this.deps.sprintsFor(this.key, this.boardId).catch(() => []),
         me,
-        site: service.site,
       };
       this.host.post({ type: 'init', view });
       if (!this.remembered) {

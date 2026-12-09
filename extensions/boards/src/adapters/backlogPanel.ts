@@ -1,6 +1,5 @@
 import * as vscode from 'vscode';
 import { errorText } from '../core/errors';
-import { browseUrl } from '../core/format';
 import { backlogJql, sprintJql } from '../core/jql';
 import {
   type BacklogToHost,
@@ -70,7 +69,7 @@ class BacklogSession {
       case 'openTicket':
         return this.deps.openTicket(message.key, this.board.id);
       case 'openInBrowser':
-        void vscode.env.openExternal(vscode.Uri.parse(browseUrl(this.deps.service.site, message.key)));
+        void this.deps.service.openLink(this.deps.service.ticketLink(message.key));
     }
   }
 
@@ -91,7 +90,6 @@ class BacklogSession {
         board: this.board,
         sections: sprints.map((sprint, index) => ({ sprint, issues: sections[index] ?? [] })),
         backlog: backlog ?? [],
-        site: service.site,
       };
       this.host.post({ type: 'init', view });
     } catch (error) {

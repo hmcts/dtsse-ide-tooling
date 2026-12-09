@@ -72,6 +72,7 @@ export function updateArgs(
 
 export class JiraApi {
   private readonly pointsFields = new Map<number, string>();
+  private siteProbe: Promise<string | undefined> | undefined;
 
   constructor(
     private readonly client: TwgClient,
@@ -83,6 +84,35 @@ export class JiraApi {
     const user = toUser(data);
     if (!user) throw new Error('twg did not return the current user.');
     return user;
+  }
+
+  /** The site twg is signed in to, from an earlier response or else one small read shared by concurrent callers. */
+  siteHost(): Promise<string | undefined> {
+    const known = this.client.site();
+    if (known) return Promise.resolve(known);
+    this.siteProbe ??= this.client
+      .call([
+        'jira',
+        'workitem',
+        'query',
+        '--jql',
+        'assignee = currentUser()',
+        '--fields',
+        'summary',
+        '--limit',
+        '1',
+      ])
+      .then(
+        () => {
+          this.siteProbe = undefined;
+          return this.client.site();
+        },
+        (error: unknown) => {
+          this.siteProbe = undefined;
+          throw error;
+        },
+      );
+    return this.siteProbe;
   }
 
   /** The story points field of a board read earlier, or the usual one. */

@@ -15,7 +15,7 @@ export function readSettings(): Settings {
     .filter((b): b is string | number => typeof b === 'string' || typeof b === 'number');
   return {
     twgPath: config.get<string>('twgPath', 'twg').trim() || 'twg',
-    site: config.get<string>('site', 'hmcts.atlassian.net').trim() || 'hmcts.atlassian.net',
+    site: config.get<string>('site', '').trim(),
     boards,
     pollSeconds: Math.max(10, config.get<number>('pollSeconds', 45)),
     claudeCommand: config.get<string>('claudeCommand', 'hai').trim() || 'hai',
