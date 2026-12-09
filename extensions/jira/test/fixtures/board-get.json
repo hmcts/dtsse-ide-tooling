@@ -1,0 +1,38 @@
+{
+  "apiVersion": "v2",
+  "command": "jira.board.get",
+  "request": {
+    "ids": ["718"],
+    "site": "hmcts.atlassian.net"
+  },
+  "data": [
+    {
+      "id": 718,
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/agile/1.0/board/718",
+      "name": "Cath Scrum Board",
+      "type": "scrum",
+      "location": {
+        "projectId": 10120,
+        "displayName": "Vibe-Coding Enablement (VIBE)",
+        "projectName": "Vibe-Coding Enablement",
+        "projectKey": "VIBE",
+        "projectTypeKey": "software",
+        "avatarURI": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/universal_avatar/view/type/project/avatar/10407?size=small",
+        "name": "Vibe-Coding Enablement (VIBE)"
+      },
+      "isPrivate": false
+    }
+  ],
+  "meta": {
+    "resourceClass": "entity",
+    "sourceMode": "native",
+    "resourceType": "jira.board",
+    "backend": "agg",
+    "meta": {
+      "resourceClass": "entity",
+      "sourceMode": "rest",
+      "apiVersion": "agile-v1",
+      "resourceType": "jira.board"
+    }
+  }
+}

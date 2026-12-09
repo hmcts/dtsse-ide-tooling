@@ -9,6 +9,7 @@ Tooling for HMCTS template authors, as an npm workspaces monorepo.
 | [`extensions/template-preview`](extensions/template-preview) | HMCTS Template Preview, a VS Code extension that previews Docmosis templates. Published to the Marketplace. |
 | [`extensions/notify`](extensions/notify) | GOV.UK Notify Templates, a VS Code extension that browses, previews and drafts changes to GOV.UK Notify templates. Published to the Marketplace. |
 | [`extensions/jenkins`](extensions/jenkins) | HMCTS Builds, a VS Code extension that watches HMCTS CFT Jenkins pipelines by team, alerts when your pull request builds finish and investigates failures with Claude. Published to the Marketplace. |
+| [`extensions/jira`](extensions/jira) | HMCTS Jira Boards, a VS Code extension that works Jira boards, backlogs and tickets through the Teamwork Graph CLI (`twg`): a sidebar of your work and boards, a drag-and-drop board, a ticket editor and a sprint backlog. Published to the Marketplace. |
 | [`jetbrains/plugins/builds`](jetbrains/plugins/builds) | HMCTS Builds for JetBrains IDEs, a native Kotlin port of the Jenkins extension. Built with Gradle. |
 | [`jetbrains/common`](jetbrains/common) | Kotlin library shared by the JetBrains plugins, including a JCEF host for running the VS Code webview bundles. |
 
