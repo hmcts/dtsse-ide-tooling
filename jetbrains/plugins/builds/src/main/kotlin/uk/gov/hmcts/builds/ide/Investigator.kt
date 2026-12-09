@@ -138,7 +138,7 @@ object Investigator {
             TerminalToolWindowTabsManager.getInstance(project).createTabBuilder()
                 .tabName(name)
                 .shellCommand(shellCommand)
-                .also { builder -> root?.let(builder::workingDirectory) }
+                .also { builder -> root.let(builder::workingDirectory) }
                 .requestFocus(true)
                 .createTab()
         } catch (e: Exception) {

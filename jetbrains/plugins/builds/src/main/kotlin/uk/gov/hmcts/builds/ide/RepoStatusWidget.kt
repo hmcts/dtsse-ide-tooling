@@ -84,7 +84,7 @@ class RepoStatusWidget(private val project: Project) : StatusBarWidget, StatusBa
 
     fun update() {
         val request = latestRequest.incrementAndGet()
-        val file = FileEditorManager.getInstance(project).selectedFiles.firstOrNull()?.let { runCatching { it.toNioPath() }.getOrNull() }
+        val file = selectedFilePath()
         scope.launch(Dispatchers.IO) {
             try {
                 load(request, file)
@@ -97,6 +97,11 @@ class RepoStatusWidget(private val project: Project) : StatusBarWidget, StatusBa
         }
     }
 
+    private fun selectedFilePath(): java.nio.file.Path? {
+        val selected = FileEditorManager.getInstance(project).selectedFiles.firstOrNull() ?: return null
+        return runCatching { selected.toNioPath() }.getOrNull()
+    }
+
     private fun load(request: Long, file: java.nio.file.Path?) {
         val repo = file?.let(workspace::repoFor)
         val client = repo?.let { jenkins.client() }
@@ -106,19 +111,23 @@ class RepoStatusWidget(private val project: Project) : StatusBarWidget, StatusBa
             return
         }
         try {
-            val base = jenkins.baseUrl
-            val build = lastMasterBuild(client, base, repo.name)
+            val build = lastMasterBuild(client, jenkins.baseUrl, repo.name)
             if (request != latestRequest.get()) return
-            if (build == null) {
-                show("${repo.name} master: no build", "Last master build of ${repo.name}", null)
-            } else {
-                show("${repo.name} master ${statusWord(statusFromBuild(build))}", "Last master build of ${repo.name}", build.url)
-            }
+            showMasterBuild(repo.name, build)
             jenkins.markReady()
         } catch (e: JenkinsError) {
             if (request != latestRequest.get()) return
-            if (jenkins.handleError(e)) show("${repo.name}: no Jenkins job", "Last master build of ${repo.name}", null) else show("", null, null)
+            showJenkinsError(repo.name, e)
         }
+    }
+
+    private fun showJenkinsError(repoName: String, e: JenkinsError) {
+        if (jenkins.handleError(e)) show("$repoName: no Jenkins job", "Last master build of $repoName", null) else show("", null, null)
+    }
+
+    private fun showMasterBuild(repoName: String, build: BuildSummary?) {
+        val tooltip = "Last master build of $repoName"
+        if (build == null) show("$repoName master: no build", tooltip, null) else show("$repoName master ${statusWord(statusFromBuild(build))}", tooltip, build.url)
     }
 
     private fun lastMasterBuild(client: uk.gov.hmcts.builds.core.JenkinsClient, base: String, repoName: String): BuildSummary? {

@@ -199,6 +199,8 @@ class WebviewHost(
             return true
         }
 
-        override fun cancel() {}
+        override fun cancel() {
+            // The body is served from memory, so there is nothing to abort.
+        }
     }
 }

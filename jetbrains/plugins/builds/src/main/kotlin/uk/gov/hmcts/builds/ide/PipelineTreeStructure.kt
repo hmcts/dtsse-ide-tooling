@@ -134,7 +134,9 @@ class PipelineTreeStructure(
     override fun createDescriptor(element: Any, parentDescriptor: NodeDescriptor<*>?): NodeDescriptor<*> =
         RowDescriptor(project, parentDescriptor, element as Row)
 
-    override fun commit() {}
+    override fun commit() {
+        // The tree holds no pending edits, so there is nothing to commit.
+    }
 
     override fun hasSomethingToCommit(): Boolean = false
 
