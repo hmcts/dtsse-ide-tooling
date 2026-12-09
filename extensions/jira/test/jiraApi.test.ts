@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TwgError } from '../src/core/errors';
 import { JiraApi, listFields, updateArgs } from '../src/core/jiraApi';
 import { data, fakeClient, fixture, when } from './helpers';
 
@@ -72,7 +73,9 @@ describe('JiraApi', () => {
       { name: 'Doing', statusIds: ['7'], statusNames: ['Status 7'], max: 3, min: 1 },
       { name: 'Column', statusIds: ['8'], statusNames: ['Status 8'], max: undefined, min: undefined },
     ]);
-    expect(api.pointsField).toBe('customfield_99');
+    expect(api.pointsFieldFor(5)).toBe('customfield_99');
+    expect(api.pointsFieldFor(6)).toBe('customfield_10034');
+    expect(api.pointsFieldFor(undefined)).toBe('customfield_10034');
   });
 
   it('handles a board with no filter and no columns', async () => {
@@ -175,7 +178,9 @@ describe('JiraApi', () => {
   it('reads an issue with its description, comments and history', async () => {
     const client = fakeClient(
       when('jira workitem get HDPI-10444', () => fixture('workitem-get.json')),
-      when('jira workitem changelog query', () => fixture('changelog.json')),
+      when('jira workitem changelog query', (args) =>
+        args.includes('--after') ? data([]) : fixture('changelog.json'),
+      ),
     );
     const api = new JiraApi(client);
     const detail = await api.issue('HDPI-10444');
@@ -277,6 +282,76 @@ describe('JiraApi', () => {
   });
 });
 
+describe('JiraApi history', () => {
+  const entry = (n: number) => ({ id: String(n), author: { displayName: 'A' }, created: '', items: [] });
+  const pages = (total: number, size: number) =>
+    when('jira workitem changelog query', (args) => {
+      const after = args.indexOf('--after');
+      const start = after < 0 ? 0 : Number(args[after + 1]);
+      const end = Math.min(total, start + size);
+      return data(
+        Array.from({ length: end - start }, (_, i) => entry(start + i + 1)),
+        { hasNextPage: end < total, nextCursor: String(end) },
+      );
+    });
+
+  it('reads to the end of the changelog and returns the latest entries, newest first', async () => {
+    const client = fakeClient(pages(250, 100));
+    const history = await new JiraApi(client).history('A-1', 100);
+    expect(client.calls).toHaveLength(3);
+    expect(history).toHaveLength(100);
+    expect(history[0]?.id).toBe('250');
+    expect(history[99]?.id).toBe('151');
+  });
+
+  it('stops after the page cap', async () => {
+    const client = fakeClient(pages(100_000, 100));
+    await new JiraApi(client).history('A-1', 5);
+    expect(client.calls).toHaveLength(10);
+  });
+});
+
+describe('JiraApi queryKeys', () => {
+  const failing = (key: string) =>
+    when('jira workitem query', (args) => {
+      const jql = args[args.indexOf('--jql') + 1] ?? '';
+      if (jql.includes(key)) throw new TwgError('command', 'Issue does not exist');
+      return data({ issues: [{ key: jql.replace('key = ', ''), fields: {} }] });
+    });
+
+  it('uses one query when it succeeds', async () => {
+    const client = fakeClient(
+      when('jira workitem query', () => data({ issues: [{ key: 'A-1', fields: {} }] })),
+    );
+    const result = await new JiraApi(client).queryKeys(['A-1', 'A-2']);
+    expect(client.calls).toHaveLength(1);
+    expect(result.issues.map((i) => i.key)).toEqual(['A-1']);
+    expect(result.missing).toEqual([]);
+  });
+
+  it('falls back to one read per key and reports the ones that fail', async () => {
+    const client = fakeClient(failing('NOPE-1'));
+    const result = await new JiraApi(client).queryKeys(['A-1', 'NOPE-1', 'A-2']);
+    expect(result.missing).toEqual(['NOPE-1']);
+    expect(result.issues.map((i) => i.key).sort()).toEqual(['A-1', 'A-2']);
+  });
+
+  it('does not treat an auth failure as a missing key', async () => {
+    const client = fakeClient(() => {
+      throw new TwgError('auth', 'not signed in');
+    });
+    await expect(new JiraApi(client).queryKeys(['A-1'])).rejects.toThrow('not signed in');
+  });
+
+  it('rethrows other failures met while reading single keys', async () => {
+    let calls = 0;
+    const client = fakeClient(() => {
+      throw calls++ === 0 ? new TwgError('command', 'bad jql') : new TwgError('timeout', 'slow');
+    });
+    await expect(new JiraApi(client).queryKeys(['A-1'])).rejects.toThrow('slow');
+  });
+});
+
 describe('updateArgs', () => {
   it('builds one flag per changed field, sending text as markdown', () => {
     expect(
@@ -305,12 +380,19 @@ describe('updateArgs', () => {
       'me',
       '--priority',
       '2-High',
-      '--story-points',
-      '3',
+      '--field',
+      'customfield_10034=3',
       '--labels',
       'a,b',
       '--sprint',
       '12',
+    ]);
+  });
+
+  it('sets points through the given field', () => {
+    expect(updateArgs('A-1', { points: 0.5 }, 'customfield_9').slice(-2)).toEqual([
+      '--field',
+      'customfield_9=0.5',
     ]);
   });
 

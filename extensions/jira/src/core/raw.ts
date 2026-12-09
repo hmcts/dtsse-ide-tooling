@@ -1,4 +1,4 @@
-import { adfToHtml, adfToMarkdown } from './adf';
+import { adfIsMarkdownSafe, adfToHtml, adfToMarkdown } from './adf';
 import type {
   AllowedValue,
   ChangeItem,
@@ -150,6 +150,7 @@ export function toIssueDetail(raw: unknown, pointsField?: string): IssueDetail |
     ...issue,
     descriptionHtml: adfToHtml(f.description),
     descriptionMarkdown: adfToMarkdown(f.description),
+    descriptionEditable: adfIsMarkdownSafe(f.description),
     reporter: toUser(f.reporter),
     links: list(f.issuelinks).flatMap((l) => toLink(l) ?? []),
     subtasks: list(f.subtasks).flatMap((s) => {

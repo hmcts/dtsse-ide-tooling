@@ -127,5 +127,3 @@ export function activate(context: vscode.ExtensionContext): void {
 
   void service.auth.check();
 }
-
-export function deactivate(): void {}

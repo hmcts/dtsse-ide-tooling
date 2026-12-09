@@ -171,6 +171,30 @@ describe('OptimisticMoves', () => {
     expect(moves.isPending('A-1')).toBe(false);
   });
 
+  it('holds a move whose re-read failed until a later read confirms it', () => {
+    const moves = new OptimisticMoves();
+    moves.holdUnconfirmed('A-1');
+    expect(moves.isPending('A-1')).toBe(false);
+    moves.begin('A-1', 2);
+    moves.holdUnconfirmed('A-1');
+    moves.confirm(['B-2']);
+    expect(moves.isPending('A-1')).toBe(true);
+    moves.confirm(['A-1']);
+    expect(moves.isPending('A-1')).toBe(false);
+    moves.begin('A-2', 1);
+    moves.holdUnconfirmed('A-2');
+    moves.begin('A-3', 1);
+    moves.holdUnconfirmed('A-3');
+    moves.rollback('A-3');
+    moves.confirmAll();
+    expect(moves.isPending('A-2')).toBe(false);
+    moves.begin('A-4', 1);
+    moves.holdUnconfirmed('A-4');
+    moves.begin('A-4', 2);
+    moves.confirmAll();
+    expect(moves.isPending('A-4')).toBe(true);
+  });
+
   it('keeps a pending card in its new column when a poll brings the old status back, and shows the confirmed status afterwards', () => {
     const moves = new OptimisticMoves();
     moves.begin('A-1', 2);

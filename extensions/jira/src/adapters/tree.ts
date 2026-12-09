@@ -26,6 +26,14 @@ export class RecentTickets {
   add(key: string): void {
     void this.state.update(RECENT_KEY, [key, ...this.keys().filter((k) => k !== key)].slice(0, RECENT_MAX));
   }
+
+  drop(missing: readonly string[]): void {
+    if (missing.length === 0) return;
+    void this.state.update(
+      RECENT_KEY,
+      this.keys().filter((k) => !missing.includes(k)),
+    );
+  }
 }
 
 export class JiraTree implements vscode.TreeDataProvider<Node>, vscode.Disposable {
@@ -129,9 +137,8 @@ export class JiraTree implements vscode.TreeDataProvider<Node>, vscode.Disposabl
     }
     const keys = this.recent.keys();
     if (keys.length === 0) return [{ kind: 'message', text: 'No tickets opened yet' }];
-    const issues = await this.service.guard('recent', () =>
-      this.service.api.query(`key in (${keys.join(',')})`, { max: RECENT_MAX }),
-    );
+    const { issues, missing } = await this.service.guard('recent', () => this.service.api.queryKeys(keys));
+    this.recent.drop(missing);
     const order = new Map(keys.map((key, index) => [key, index]));
     return issues.sort((a, b) => (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0)).map(issueNode);
   }

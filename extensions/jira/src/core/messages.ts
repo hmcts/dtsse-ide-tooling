@@ -142,31 +142,26 @@ const isFormValues = (value: unknown): value is FormValues =>
       (isText(v, 10_000) || (Array.isArray(v) && v.length <= 100 && v.every((item) => isText(item, 1000)))),
   );
 
+const isPoints = (v: unknown): boolean =>
+  v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 10_000);
+const isLabels = (v: unknown): boolean =>
+  Array.isArray(v) && v.length <= 100 && v.every((l) => isText(l, 255) && /^\S+$/.test(l));
+
+const PATCH_VALUES: Record<TicketPatch['field'], (v: unknown) => boolean> = {
+  summary: (v) => isText(v, 1000) && v.trim() !== '',
+  description: (v) => isText(v),
+  assignee: (v) => isText(v, 200) && v !== '',
+  priority: (v) => isText(v, 200) && v !== '',
+  points: isPoints,
+  labels: isLabels,
+  sprint: (v) => v === 'none' || isId(v),
+};
+
 function parsePatch(value: unknown): TicketPatch | undefined {
-  if (!isRecord(value)) return undefined;
-  const v = value.value;
-  switch (value.field) {
-    case 'summary':
-      return isText(v, 1000) && v.trim() !== '' ? { field: 'summary', value: v } : undefined;
-    case 'description':
-      return isText(v) ? { field: 'description', value: v } : undefined;
-    case 'assignee':
-      return isText(v, 200) && v !== '' ? { field: 'assignee', value: v } : undefined;
-    case 'priority':
-      return isText(v, 200) && v !== '' ? { field: 'priority', value: v } : undefined;
-    case 'points':
-      return v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 10_000)
-        ? { field: 'points', value: v }
-        : undefined;
-    case 'labels':
-      return Array.isArray(v) && v.length <= 100 && v.every((l) => isText(l, 255) && /^\S+$/.test(l))
-        ? { field: 'labels', value: v as string[] }
-        : undefined;
-    case 'sprint':
-      return v === 'none' || isId(v) ? { field: 'sprint', value: v } : undefined;
-    default:
-      return undefined;
-  }
+  if (!isRecord(value) || typeof value.field !== 'string') return undefined;
+  if (!Object.hasOwn(PATCH_VALUES, value.field)) return undefined;
+  const valid = PATCH_VALUES[value.field as TicketPatch['field']];
+  return valid(value.value) ? ({ field: value.field, value: value.value } as TicketPatch) : undefined;
 }
 
 export function parseBoardMessage(raw: unknown): BoardToHost | undefined {
@@ -233,6 +228,13 @@ export function parseTicketMessage(raw: unknown): TicketToHost | undefined {
             comment: raw.comment,
           }
         : undefined;
+    default:
+      return parseTicketTextMessage(raw);
+  }
+}
+
+function parseTicketTextMessage(raw: Record<string, unknown>): TicketToHost | undefined {
+  switch (raw.type) {
     case 'searchUsers':
       return Number.isInteger(raw.seq) && isText(raw.query, 200) && raw.query.trim() !== ''
         ? { type: 'searchUsers', seq: raw.seq as number, query: raw.query }

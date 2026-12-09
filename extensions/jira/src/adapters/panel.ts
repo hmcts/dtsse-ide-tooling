@@ -15,6 +15,8 @@ export interface PanelSpec<In, Out> {
 export class WebviewHost<In, Out> implements vscode.Disposable {
   readonly panel: vscode.WebviewPanel;
   private readonly disposables: vscode.Disposable[] = [];
+  private readonly disposeListeners: (() => void)[] = [];
+  private disposed = false;
 
   constructor(
     context: vscode.ExtensionContext,
@@ -31,6 +33,10 @@ export class WebviewHost<In, Out> implements vscode.Disposable {
     this.panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'media', 'jira.svg');
     this.panel.webview.html = webviewHtml(this.panel.webview, dist, spec.title, spec.script);
     this.disposables.push(
+      this.panel.onDidDispose(() => {
+        for (const listener of this.disposeListeners.splice(0)) listener();
+        this.dispose();
+      }),
       this.panel.webview.onDidReceiveMessage((raw: unknown) => {
         const message = spec.parse(raw);
         if (!message) {
@@ -56,8 +62,9 @@ export class WebviewHost<In, Out> implements vscode.Disposable {
     this.panel.title = title;
   }
 
+  /** Runs before the host releases its own subscriptions, whether the user closed the panel or dispose() did. */
   onDidDispose(listener: () => void): void {
-    this.disposables.push(this.panel.onDidDispose(listener));
+    this.disposeListeners.push(listener);
   }
 
   onDidChangeVisibility(listener: (visible: boolean) => void): void {
@@ -65,7 +72,10 @@ export class WebviewHost<In, Out> implements vscode.Disposable {
   }
 
   dispose(): void {
-    for (const d of this.disposables) d.dispose();
+    if (this.disposed) return;
+    this.disposed = true;
     this.panel.dispose();
+    for (const listener of this.disposeListeners.splice(0)) listener();
+    for (const d of this.disposables) d.dispose();
   }
 }

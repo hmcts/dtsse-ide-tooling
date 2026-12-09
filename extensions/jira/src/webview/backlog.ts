@@ -1,7 +1,7 @@
 import { BacklogModel } from '../core/backlog';
 import type { BacklogToHost, BacklogView, HostToBacklog } from '../core/messages';
 import type { Issue } from '../core/types';
-import { avatar, getApi, priorityBadge, showToast, typeIcon } from './common';
+import { avatar, errorView, getApi, priorityBadge, showToast, typeIcon } from './common';
 import { el, mount } from './dom';
 
 const api = getApi<BacklogToHost>();
@@ -15,35 +15,27 @@ let dragKey: string | undefined;
 let deferred = false;
 const origins = new Map<string, number | null>();
 
+function refresh(): void {
+  notice = { text: 'Loading the backlog', error: false };
+  render();
+  send({ type: 'refresh' });
+}
+
 function render(): void {
   if (dragKey) {
     deferred = true;
     return;
   }
   deferred = false;
-  if (notice)
-    return mount(
-      root,
-      el(
-        'div',
-        {
-          class: notice.error ? 'banner error' : 'muted backlog-page',
-          role: notice.error ? 'alert' : 'status',
-        },
-        notice.text,
-      ),
-    );
+  if (notice?.error) return mount(root, errorView(notice.text, refresh));
+  if (notice) return mount(root, el('div', { class: 'muted backlog-page', role: 'status' }, notice.text));
   if (!view || !model) return;
-  const refresh = el('button', { type: 'button' }, 'Refresh');
-  refresh.addEventListener('click', () => {
-    notice = { text: 'Loading the backlog', error: false };
-    render();
-    send({ type: 'refresh' });
-  });
+  const refreshButton = el('button', { type: 'button' }, 'Refresh');
+  refreshButton.addEventListener('click', refresh);
   const page = el(
     'div',
     { class: 'backlog-page' },
-    el('div', { class: 'row' }, el('h1', { class: 'grow' }, `${view.board.name} backlog`), refresh),
+    el('div', { class: 'row' }, el('h1', { class: 'grow' }, `${view.board.name} backlog`), refreshButton),
   );
   for (const section of model.sections) page.append(sectionElement(section.sprintId, section.issues));
   mount(root, page);
@@ -123,6 +115,7 @@ function moveTo(key: string, sprintId: number | null): void {
 }
 
 window.addEventListener('message', (event: MessageEvent<HostToBacklog>) => {
+  if (!event.origin.startsWith('vscode-webview://')) return;
   const message = event.data;
   switch (message.type) {
     case 'loading':

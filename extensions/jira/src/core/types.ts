@@ -127,6 +127,8 @@ export interface IssueLink {
 export interface IssueDetail extends Issue {
   descriptionHtml: string;
   descriptionMarkdown: string;
+  /** False when the description holds content that markdown cannot carry, so editing it here would lose data. */
+  descriptionEditable: boolean;
   reporter?: JiraUser;
   links: IssueLink[];
   subtasks: { key: string; summary: string; status: string }[];

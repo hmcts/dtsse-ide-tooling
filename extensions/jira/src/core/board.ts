@@ -106,16 +106,34 @@ export function pickTransition(
 /** Cards moved before Jira has confirmed it; a failed move puts the card back by forgetting it. */
 export class OptimisticMoves {
   private readonly pending = new Map<string, number>();
+  private readonly unconfirmed = new Set<string>();
 
   begin(key: string, column: number): void {
+    this.unconfirmed.delete(key);
     this.pending.set(key, column);
   }
 
   settle(key: string): void {
     this.pending.delete(key);
+    this.unconfirmed.delete(key);
+  }
+
+  /** The move succeeded in Jira but the fresh issue could not be read: the position holds until a later read confirms it. */
+  holdUnconfirmed(key: string): void {
+    if (this.pending.has(key)) this.unconfirmed.add(key);
+  }
+
+  /** Releases held moves for the keys; the issues those reads carry now say where the cards belong. */
+  confirm(keys: Iterable<string>): void {
+    for (const key of keys) if (this.unconfirmed.has(key)) this.settle(key);
+  }
+
+  confirmAll(): void {
+    this.confirm([...this.unconfirmed]);
   }
 
   rollback(key: string): boolean {
+    this.unconfirmed.delete(key);
     return this.pending.delete(key);
   }
 

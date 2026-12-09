@@ -1,7 +1,27 @@
 import type { BoardConfig, QuickFilter } from './types';
 
+const isSpace = (char: string | undefined): boolean => char !== undefined && char.trim() === '';
+
+/** Index just past `word` and the whitespace after it, or -1 when `word` and at least one space do not start at `from`. */
+function skipWord(lower: string, from: number, word: string): number {
+  if (!lower.startsWith(word, from)) return -1;
+  let at = from + word.length;
+  if (!isSpace(lower[at])) return -1;
+  while (isSpace(lower[at])) at++;
+  return at;
+}
+
+/** Drops a trailing ORDER BY clause, unless a quote or bracket follows it, which would put it inside a value. */
 export function stripOrderBy(jql: string): string {
-  return jql.replace(/\s+order\s+by\s[^"')]*$/i, '').trim();
+  const lower = jql.toLowerCase();
+  const lastGuard = Math.max(lower.lastIndexOf('"'), lower.lastIndexOf("'"), lower.lastIndexOf(')'));
+  for (let at = lower.indexOf('order'); at !== -1; at = lower.indexOf('order', at + 1)) {
+    if (!isSpace(lower[at - 1])) continue;
+    const afterOrder = skipWord(lower, at, 'order');
+    const afterBy = afterOrder === -1 ? -1 : skipWord(lower, afterOrder, 'by');
+    if (afterBy !== -1 && lastGuard < afterBy - 1) return jql.slice(0, at).trim();
+  }
+  return jql.trim();
 }
 
 export function quoteJql(text: string): string {

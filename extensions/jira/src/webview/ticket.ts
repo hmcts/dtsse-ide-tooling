@@ -1,6 +1,16 @@
 import type { HostToTicket, TicketPatch, TicketToHost, TicketView } from '../core/messages';
+import { once } from '../core/once';
 import type { HistoryEntry, JiraUser } from '../core/types';
-import { avatar, formatDate, getApi, priorityBadge, showToast, transitionDialog, typeIcon } from './common';
+import {
+  avatar,
+  errorView,
+  formatDate,
+  getApi,
+  priorityBadge,
+  showToast,
+  transitionDialog,
+  typeIcon,
+} from './common';
 import { el, mount } from './dom';
 
 const api = getApi<TicketToHost>();
@@ -24,23 +34,22 @@ let draftComment = '';
 
 const patch = (value: TicketPatch) => send({ type: 'patch', patch: value });
 
+function refresh(): void {
+  notice = view ? undefined : { text: 'Loading the ticket', error: false };
+  render();
+  send({ type: 'refresh' });
+}
+
 function render(): void {
-  if (notice)
-    return mount(
-      root,
-      el(
-        'div',
-        { class: notice.error ? 'banner error' : 'muted', role: notice.error ? 'alert' : 'status' },
-        notice.text,
-      ),
-    );
+  if (notice?.error) return mount(root, errorView(notice.text, refresh));
+  if (notice) return mount(root, el('div', { class: 'muted', role: 'status' }, notice.text));
   if (!view) return;
   const { issue } = view;
 
   const open = el('button', { type: 'button', class: 'link' }, 'Open in Jira');
   open.addEventListener('click', () => send({ type: 'openInJira' }));
-  const refresh = el('button', { type: 'button', class: 'link' }, 'Refresh');
-  refresh.addEventListener('click', () => send({ type: 'refresh' }));
+  const refreshButton = el('button', { type: 'button', class: 'link' }, 'Refresh');
+  refreshButton.addEventListener('click', refresh);
   const crumbs = el(
     'div',
     { class: 'crumbs' },
@@ -61,7 +70,7 @@ function render(): void {
   crumbs.append(
     el('span', { class: 'grow' }),
     ...(saving ? [el('span', { class: 'spinner', role: 'status', 'aria-label': 'Saving' })] : []),
-    refresh,
+    refreshButton,
     open,
   );
 
@@ -91,12 +100,12 @@ function summaryBlock(): HTMLElement {
     'aria-label': 'Summary',
   });
   input.style.width = '100%';
-  const finish = (save: boolean) => {
+  const finish = once((save: boolean) => {
     editingSummary = false;
     const value = input.value.trim();
     if (save && value && value !== issue.summary) patch({ field: 'summary', value });
     else render();
-  };
+  });
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') finish(true);
     if (event.key === 'Escape') finish(false);
@@ -138,8 +147,23 @@ function descriptionBlock(): HTMLElement {
       el('div', { class: 'actions' }, cancel, save),
     );
   }
-  const rendered = el('div', { class: 'desc rendered', tabindex: '0', title: 'Click to edit' });
+  const rendered = el('div', {
+    class: 'desc rendered',
+    tabindex: '0',
+    title: issue.descriptionEditable ? 'Click to edit' : undefined,
+  });
   rendered.innerHTML = issue.descriptionHtml || '<p class="muted">Add a description</p>';
+  if (!issue.descriptionEditable) {
+    const open = el('button', { type: 'button', class: 'link' }, 'Open in Jira');
+    open.addEventListener('click', () => send({ type: 'openInJira' }));
+    return el(
+      'div',
+      {},
+      head,
+      rendered,
+      el('div', { class: 'muted' }, 'This description has content that cannot be edited here. ', open),
+    );
+  }
   const edit = (event: Event) => {
     if ((event.target as HTMLElement).closest('a')) return;
     draftDescription = issue.descriptionMarkdown;
@@ -413,10 +437,11 @@ function sidebar(): HTMLElement {
 }
 
 window.addEventListener('message', (event: MessageEvent<HostToTicket>) => {
+  if (!event.origin.startsWith('vscode-webview://')) return;
   const message = event.data;
   switch (message.type) {
     case 'loading':
-      if (!view) notice = { text: 'Loading the ticket', error: false };
+      notice = view ? undefined : { text: 'Loading the ticket', error: false };
       saving = true;
       return render();
     case 'error':

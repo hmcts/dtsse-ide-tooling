@@ -4,6 +4,7 @@ import { errorText } from '../core/errors';
 import { boardJql } from '../core/jql';
 import { type BoardToHost, type BoardView, type HostToBoard, parseBoardMessage } from '../core/messages';
 import { IssueCache } from '../core/poll';
+import { SyncTracker } from '../core/sync';
 import {
   fieldArgs,
   formFields,
@@ -11,12 +12,13 @@ import {
   needsForm,
   unsupportedRequired,
 } from '../core/transitionForm';
-import type { BoardConfig, BoardRef, QuickFilter, Sprint, Transition } from '../core/types';
+import type { BoardConfig, BoardRef, Issue, QuickFilter, Sprint, Transition } from '../core/types';
 import { WebviewHost } from './panel';
 import type { JiraService } from './service';
 import { readSettings } from './settings';
 
 const FULL_RESYNC_EVERY = 6;
+const REFRESH_AFTER_MOVE_MS = 2000;
 
 interface Dependencies {
   context: vscode.ExtensionContext;
@@ -57,6 +59,9 @@ class BoardSession {
   private timer: ReturnType<typeof setInterval> | undefined;
   private polls = 0;
   private polling = false;
+  private readonly sync = new SyncTracker();
+  private resyncNext = false;
+  private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly forms = new Map<string, Transition>();
   private disposed = false;
 
@@ -75,8 +80,8 @@ class BoardSession {
     });
     this.host.onDidChangeVisibility((visible) => {
       if (visible) {
-        void this.poll();
         this.startTimer();
+        void this.poll();
       } else this.stopTimer();
     });
     this.host.onDidDispose(() => this.dispose());
@@ -126,6 +131,7 @@ class BoardSession {
   }
 
   private async load(showLoading: boolean): Promise<void> {
+    this.sync.next();
     if (showLoading) this.host.post({ type: 'loading', message: 'Loading the board' });
     try {
       const { service } = this.deps;
@@ -162,10 +168,14 @@ class BoardSession {
   private async loadIssues(): Promise<void> {
     const config = this.config;
     if (!config) return;
+    const generation = this.sync.next();
+    const startedAt = Date.now();
     try {
       const issues = await this.deps.service.guard('board', () =>
         this.api.query(this.jql(), { pointsField: config.pointsField }),
       );
+      if (!this.sync.isCurrent(generation)) return;
+      this.sync.markSynced(startedAt);
       this.cache.replace(issues);
       this.polls = 0;
       const view: BoardView = {
@@ -181,7 +191,7 @@ class BoardSession {
       };
       this.host.post({ type: 'init', view });
     } catch (error) {
-      this.host.post({ type: 'error', message: errorText(error) });
+      if (this.sync.isCurrent(generation)) this.host.post({ type: 'error', message: errorText(error) });
     }
   }
 
@@ -203,13 +213,19 @@ class BoardSession {
 
   private async poll(): Promise<void> {
     const config = this.config;
-    if (!config || this.polling || this.disposed || !this.host.visible) return;
+    if (!config || this.polling || this.disposed || !this.host.visible || !this.sync.synced) return;
     this.polling = true;
     try {
-      const resync = ++this.polls % FULL_RESYNC_EVERY === 0;
-      const fetched = await this.api.query(this.jql(resync ? undefined : '2m'), {
+      const generation = this.sync.generation;
+      const startedAt = Date.now();
+      const minutes = this.sync.windowMinutes(startedAt);
+      const resync = this.resyncNext || minutes === undefined || ++this.polls % FULL_RESYNC_EVERY === 0;
+      const fetched = await this.api.query(this.jql(resync ? undefined : `${minutes}m`), {
         pointsField: config.pointsField,
       });
+      if (!this.sync.isCurrent(generation)) return;
+      this.sync.markSynced(startedAt);
+      this.resyncNext = false;
       const { changed, removed } = resync
         ? this.cache.resync(fetched)
         : { changed: this.cache.patch(fetched), removed: [] };
@@ -221,6 +237,12 @@ class BoardSession {
     } finally {
       this.polling = false;
     }
+  }
+
+  private refreshSoon(): void {
+    this.resyncNext = true;
+    clearTimeout(this.refreshTimer);
+    this.refreshTimer = setTimeout(() => void this.poll(), REFRESH_AFTER_MOVE_MS);
   }
 
   private fail(key: string, message: string): void {
@@ -236,7 +258,10 @@ class BoardSession {
     try {
       const transitions = await this.deps.service.guard('transitions', () => this.api.transitions(key));
       const choice = pickTransition(column, issue.status, transitions);
-      if (choice.kind === 'same') return void this.host.post({ type: 'moveResult', key, ok: true, issue });
+      if (choice.kind === 'same') {
+        this.host.post({ type: 'moveResult', key, ok: true, issue });
+        return;
+      }
       if (choice.kind === 'none')
         return this.fail(key, `${key} cannot move from ${issue.status.name} to ${column.name}.`);
       const { transition } = choice;
@@ -287,21 +312,36 @@ class BoardSession {
       await this.deps.service.guard('transition', () =>
         this.api.transition(key, transition.id, { fieldArgs: args, commentMarkdown: comment }),
       );
-      const [fresh] = await this.api.query(`key = ${key}`, { max: 1, pointsField: this.config?.pointsField });
-      if (fresh) this.cache.patch([fresh]);
-      const config = this.config;
-      const stays = fresh && config && columnIndexOf(config, fresh.status.id) >= 0;
-      this.host.post({ type: 'moveResult', key, ok: true, issue: fresh });
-      if (fresh && !stays) this.host.post({ type: 'issues', issues: [], removed: [key] });
     } catch (error) {
       this.fail(key, errorText(error));
+      return;
     }
+    await this.reportMoved(key);
+  }
+
+  /** The transition is done in Jira, so a failed re-read keeps the card where it was dropped and reads again soon. */
+  private async reportMoved(key: string): Promise<void> {
+    let fresh: Issue | undefined;
+    try {
+      [fresh] = await this.api.query(`key = ${key}`, { max: 1, pointsField: this.config?.pointsField });
+    } catch (error) {
+      this.deps.service.output.appendLine(`board move re-read: ${errorText(error)}`);
+      this.host.post({ type: 'moveResult', key, ok: true });
+      this.refreshSoon();
+      return;
+    }
+    if (fresh) this.cache.patch([fresh]);
+    const config = this.config;
+    const stays = fresh && config && columnIndexOf(config, fresh.status.id) >= 0;
+    this.host.post({ type: 'moveResult', key, ok: true, issue: fresh });
+    if (fresh && !stays) this.host.post({ type: 'issues', issues: [], removed: [key] });
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.stopTimer();
+    clearTimeout(this.refreshTimer);
     this.host.dispose();
   }
 }

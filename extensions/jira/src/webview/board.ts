@@ -1,7 +1,7 @@
 import { buildLanes, columnCounts, daysLeft, filterIssues, OptimisticMoves, wipState } from '../core/board';
-import type { BoardToHost, BoardView, HostToBoard } from '../core/messages';
+import type { BoardToHost, BoardView, HostToBoard, TransitionRequest } from '../core/messages';
 import type { BoardConfig, Issue, Swimlane } from '../core/types';
-import { avatar, getApi, priorityBadge, showToast, transitionDialog, typeIcon } from './common';
+import { avatar, errorView, getApi, priorityBadge, showToast, transitionDialog, typeIcon } from './common';
 import { el, mount } from './dom';
 
 const api = getApi<BoardToHost>();
@@ -21,6 +21,13 @@ let deferred = false;
 let loading: string | undefined = 'Loading the board';
 let failure: string | undefined;
 
+function refresh(): void {
+  failure = undefined;
+  if (!view) loading = 'Loading the board';
+  render();
+  send({ type: 'refresh' });
+}
+
 const columnFor = (issue: Issue): number => (config ? moves.columnFor(config, issue) : -1);
 
 function render(): void {
@@ -32,7 +39,7 @@ function render(): void {
   const focused = document.activeElement;
   const restore =
     focused instanceof HTMLInputElement && focused.id === 'filter-text' ? focused.selectionStart : undefined;
-  if (failure) return mount(root, el('div', { class: 'banner error', role: 'alert' }, failure));
+  if (failure) return mount(root, errorView(failure, refresh));
   if (!view || !config) return mount(root, el('div', { class: 'muted board-scroll' }, loading ?? ''));
   mount(root, page(view, config));
   if (restore !== undefined) {
@@ -128,11 +135,9 @@ function header(current: BoardView): HTMLElement {
     backlog.addEventListener('click', () => send({ type: 'openBacklog' }));
     sprintRow.append(backlog);
   }
-  const refresh = el('button', { type: 'button', title: 'Refresh the board' }, 'Refresh');
-  refresh.addEventListener('click', () => {
-    send({ type: 'refresh' });
-  });
-  sprintRow.append(refresh);
+  const refreshButton = el('button', { type: 'button', title: 'Refresh the board' }, 'Refresh');
+  refreshButton.addEventListener('click', refresh);
+  sprintRow.append(refreshButton);
 
   const filterInput = el('input', {
     id: 'filter-text',
@@ -259,9 +264,11 @@ function drop(key: string, column: number): void {
 
 function settle(key: string, ok: boolean, issue: Issue | undefined, message: string | undefined): void {
   syncing.delete(key);
-  if (ok) {
+  if (ok && issue) {
     moves.settle(key);
-    if (issue) issues.set(issue.key, issue);
+    issues.set(issue.key, issue);
+  } else if (ok) {
+    moves.holdUnconfirmed(key);
   } else {
     moves.rollback(key);
     if (message) showToast('error', message);
@@ -269,50 +276,71 @@ function settle(key: string, ok: boolean, issue: Issue | undefined, message: str
   render();
 }
 
+function onInit(next: BoardView): void {
+  failure = undefined;
+  view = next;
+  config = {
+    id: next.board.id,
+    name: next.board.name,
+    type: next.board.type === 'scrum' ? 'scrum' : 'kanban',
+    filterJql: '',
+    columns: next.columns,
+  };
+  issues.clear();
+  for (const issue of next.issues) issues.set(issue.key, issue);
+  moves.confirmAll();
+  for (const key of moves.pendingKeys()) if (!issues.has(key)) moves.rollback(key);
+  render();
+}
+
+function onIssues(changed: Issue[], removed: string[]): void {
+  moves.confirm([...changed.map((issue) => issue.key), ...removed]);
+  for (const issue of changed) issues.set(issue.key, issue);
+  for (const key of removed) if (!moves.isPending(key)) issues.delete(key);
+  render();
+}
+
+function onTransitionForm(request: TransitionRequest): void {
+  transitionDialog(
+    request,
+    (values, comment) =>
+      send({
+        type: 'submitTransition',
+        key: request.key,
+        transitionId: request.transitionId,
+        values,
+        comment,
+      }),
+    () => send({ type: 'cancelTransition', key: request.key }),
+  );
+}
+
+function onLoading(message: string): void {
+  failure = undefined;
+  loading = message;
+  view = undefined;
+  render();
+}
+
+function onError(message: string): void {
+  failure = message;
+  render();
+}
+
 window.addEventListener('message', (event: MessageEvent<HostToBoard>) => {
+  if (!event.origin.startsWith('vscode-webview://')) return;
   const message = event.data;
   switch (message.type) {
     case 'loading':
-      loading = message.message;
-      view = undefined;
-      return render();
+      return onLoading(message.message);
     case 'error':
-      failure = message.message;
-      return render();
-    case 'init': {
-      failure = undefined;
-      view = message.view;
-      config = {
-        id: view.board.id,
-        name: view.board.name,
-        type: view.board.type === 'scrum' ? 'scrum' : 'kanban',
-        filterJql: '',
-        columns: view.columns,
-      };
-      issues.clear();
-      for (const issue of view.issues) issues.set(issue.key, issue);
-      for (const key of moves.pendingKeys()) if (!issues.has(key)) moves.rollback(key);
-      return render();
-    }
+      return onError(message.message);
+    case 'init':
+      return onInit(message.view);
     case 'issues':
-      for (const issue of message.issues) issues.set(issue.key, issue);
-      for (const key of message.removed) if (!moves.isPending(key)) issues.delete(key);
-      return render();
-    case 'transitionForm': {
-      const { request } = message;
-      return transitionDialog(
-        request,
-        (values, comment) =>
-          send({
-            type: 'submitTransition',
-            key: request.key,
-            transitionId: request.transitionId,
-            values,
-            comment,
-          }),
-        () => send({ type: 'cancelTransition', key: request.key }),
-      );
-    }
+      return onIssues(message.issues, message.removed);
+    case 'transitionForm':
+      return onTransitionForm(message.request);
     case 'moveResult':
       return settle(message.key, message.ok, message.issue, message.message);
     case 'toast':

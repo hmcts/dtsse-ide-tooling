@@ -156,3 +156,15 @@ export function transitionDialog(
   document.body.append(overlay);
   body.querySelector<HTMLElement>('select, input, textarea')?.focus();
 }
+
+/** A failure banner that keeps a Refresh button, so the page is never a dead end. */
+export function errorView(message: string, onRetry: () => void): HTMLElement {
+  const retry = el('button', { type: 'button', title: 'Try again' }, 'Refresh');
+  retry.addEventListener('click', onRetry);
+  return el(
+    'div',
+    { class: 'error-view' },
+    el('div', { class: 'row' }, el('span', { class: 'grow' }), retry),
+    el('div', { class: 'banner error', role: 'alert' }, message),
+  );
+}

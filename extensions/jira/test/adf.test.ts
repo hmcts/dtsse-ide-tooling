@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adfToHtml, adfToMarkdown, escapeHtml, safeUrl } from '../src/core/adf';
+import { adfIsMarkdownSafe, adfToHtml, adfToMarkdown, escapeHtml, safeUrl } from '../src/core/adf';
 
 const doc = (...content: unknown[]) => ({ type: 'doc', version: 1, content });
 const p = (...content: unknown[]) => ({ type: 'paragraph', content });
@@ -306,5 +306,59 @@ describe('helpers', () => {
     expect(safeUrl('HTTP://a.test')).toBe('HTTP://a.test');
     expect(safeUrl('ftp://a.test')).toBeUndefined();
     expect(safeUrl(null)).toBeUndefined();
+  });
+});
+
+describe('adfIsMarkdownSafe', () => {
+  const cell = (type: string, ...content: unknown[]) => ({ type, content });
+  const row = (...cells: unknown[]) => ({ type: 'tableRow', content: cells });
+
+  it('accepts what markdown carries', () => {
+    expect(adfIsMarkdownSafe(undefined)).toBe(true);
+    expect(adfIsMarkdownSafe(null)).toBe(true);
+    expect(adfIsMarkdownSafe(doc())).toBe(true);
+    expect(
+      adfIsMarkdownSafe(
+        doc(
+          { type: 'heading', attrs: { level: 2 }, content: [t('H')] },
+          p(
+            t('a', { type: 'strong' }, { type: 'em' }),
+            t('b', { type: 'code' }),
+            t('c', { type: 'strike' }),
+            t('d', { type: 'link', attrs: { href: 'https://x.test' } }),
+            { type: 'hardBreak' },
+          ),
+          { type: 'bulletList', content: [{ type: 'listItem', content: [p(t('one'))] }] },
+          { type: 'orderedList', content: [{ type: 'listItem', content: [p(t('two'))] }] },
+          { type: 'codeBlock', attrs: { language: 'ts' }, content: [t('x')] },
+          { type: 'blockquote', content: [p(t('q'))] },
+          { type: 'rule' },
+          { type: 'table', content: [row(cell('tableHeader', p(t('h'))), cell('tableCell', p()))] },
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects content markdown would drop or flatten', () => {
+    const unsafe: unknown[] = [
+      p({ type: 'mention', attrs: { id: '1', text: '@a' } }),
+      p({ type: 'emoji', attrs: { shortName: ':x:' } }),
+      p({ type: 'date', attrs: { timestamp: '0' } }),
+      p({ type: 'status', attrs: { text: 'x' } }),
+      p({ type: 'inlineCard', attrs: { url: 'https://x.test' } }),
+      { type: 'mediaSingle', content: [{ type: 'media', attrs: { id: '1' } }] },
+      { type: 'panel', attrs: { panelType: 'info' }, content: [p(t('x'))] },
+      { type: 'expand', attrs: { title: 'x' }, content: [p(t('x'))] },
+      { type: 'taskList', content: [{ type: 'taskItem', content: [t('x')] }] },
+      p(t('u', { type: 'underline' })),
+      p(t('c', { type: 'textColor', attrs: { color: '#f00' } })),
+      p(t('l', { type: 'link', attrs: { href: 'javascript:alert(1)' } })),
+      { type: 'codeBlock', content: [{ type: 'mention' }] },
+      { type: 'table', content: [row(cell('tableCell', p(t('a')), p(t('b'))))] },
+      { type: 'table', content: [row(cell('tableCell', { type: 'bulletList', content: [] }))] },
+      { type: 'somethingNew' },
+    ];
+    for (const content of unsafe) expect(adfIsMarkdownSafe(doc(content))).toBe(false);
+    expect(adfIsMarkdownSafe('plain text')).toBe(false);
   });
 });

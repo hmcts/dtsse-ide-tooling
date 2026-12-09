@@ -297,3 +297,52 @@ export function adfToMarkdown(doc: unknown): string {
         .trim()
     : '';
 }
+
+const SAFE_BLOCKS = new Set([
+  'doc',
+  'paragraph',
+  'heading',
+  'bulletList',
+  'orderedList',
+  'listItem',
+  'codeBlock',
+  'blockquote',
+  'rule',
+  'hardBreak',
+  'text',
+  'table',
+  'tableRow',
+  'tableHeader',
+  'tableCell',
+]);
+const SAFE_MARKS = new Set(['strong', 'em', 'code', 'strike', 'link']);
+const CELL_TYPES = new Set(['tableHeader', 'tableCell']);
+
+function markIsSafe(mark: Mark): boolean {
+  if (!mark.type || !SAFE_MARKS.has(mark.type)) return false;
+  return mark.type !== 'link' || safeUrl(mark.attrs?.href) !== undefined;
+}
+
+/** A table cell holds one paragraph, since the markdown rendering flattens anything more. */
+function cellIsSimple(node: AdfNode): boolean {
+  const parts = children(node);
+  return parts.length <= 1 && parts.every((part) => part.type === 'paragraph');
+}
+
+function nodeIsMarkdownSafe(node: AdfNode): boolean {
+  if (!node.type || !SAFE_BLOCKS.has(node.type)) return false;
+  if (!(node.marks ?? []).every(markIsSafe)) return false;
+  if (node.type === 'codeBlock' && children(node).some((c) => c.type !== 'text')) return false;
+  if (CELL_TYPES.has(node.type) && !cellIsSimple(node)) return false;
+  return children(node).every(nodeIsMarkdownSafe);
+}
+
+/**
+ * True when adfToMarkdown carries the whole document, so editing it as markdown and saving loses nothing.
+ * Media, mentions, panels, expands, dates, task lists, colours and the like are not carried.
+ */
+export function adfIsMarkdownSafe(doc: unknown): boolean {
+  if (doc === undefined || doc === null || doc === '') return true;
+  const node = asNode(doc);
+  return node !== undefined && nodeIsMarkdownSafe(node);
+}

@@ -106,6 +106,7 @@ describe('toIssueDetail', () => {
     });
     expect(detail?.descriptionHtml).toBe('<p>Hi</p>');
     expect(detail?.descriptionMarkdown).toBe('Hi');
+    expect(detail?.descriptionEditable).toBe(true);
     expect(detail?.reporter?.displayName).toBe('Rep');
     expect(detail?.links.map((l) => [l.direction, l.key, l.summary, l.status])).toEqual([
       ['blocks', 'A-2', 'Two', 'Open'],

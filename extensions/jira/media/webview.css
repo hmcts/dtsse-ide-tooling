@@ -566,3 +566,7 @@ pre code {
   padding: 8px 10px;
   color: var(--vscode-descriptionForeground);
 }
+
+.error-view {
+  padding: 12px;
+}

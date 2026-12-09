@@ -60,7 +60,6 @@ export class TicketPanels {
       existing.host.panel.reveal();
       return;
     }
-    this.deps.remember(key);
     const session = new TicketSession(this.deps, key, boardId, (k, b) => this.open(k, b));
     this.sessions.set(key, session);
     session.host.onDidDispose(() => this.sessions.delete(key));
@@ -77,6 +76,7 @@ class TicketSession {
   private transitions: Transition[] = [];
   private forms = new Map<string, Transition>();
   private detail: IssueDetail | undefined;
+  private remembered = false;
 
   constructor(
     private readonly deps: Dependencies,
@@ -132,18 +132,22 @@ class TicketSession {
     this.host.post({ type: 'loading' });
     try {
       const { service } = this.deps;
-      const [current] = await service.guard('ticket', () => this.api.query(`key = ${this.key}`, { max: 1 }));
+      const pointsField = this.api.pointsFieldFor(this.boardId);
+      const [current] = await service.guard('ticket', () =>
+        this.api.query(`key = ${this.key}`, { max: 1, pointsField }),
+      );
       if (!current) throw new Error(`${this.key} was not found.`);
-      const cached = force ? undefined : details.get(this.key, current.updated);
+      const version = `${current.updated}|${pointsField}`;
+      const cached = force ? undefined : details.get(this.key, version);
       const [detail, transitions, priorities, me] = await service.guard('ticket', () =>
         Promise.all([
-          cached ? Promise.resolve(cached) : this.api.issue(this.key),
+          cached ? Promise.resolve(cached) : this.api.issue(this.key, pointsField),
           this.api.transitions(this.key),
           this.priorities ? Promise.resolve(this.priorities) : this.api.priorities(),
           service.currentUser(),
         ]),
       );
-      details.set(this.key, detail.updated, detail);
+      details.set(this.key, version, detail);
       this.detail = detail;
       this.transitions = transitions;
       this.priorities = priorities;
@@ -157,6 +161,10 @@ class TicketSession {
         site: service.site,
       };
       this.host.post({ type: 'init', view });
+      if (!this.remembered) {
+        this.remembered = true;
+        this.deps.remember(this.key);
+      }
     } catch (error) {
       this.host.post({ type: 'error', message: errorText(error) });
     }
@@ -176,7 +184,9 @@ class TicketSession {
   }
 
   private save(patch: TicketPatch): Promise<void> {
-    return this.mutate(() => this.api.update(this.key, toPatch(patch)));
+    return this.mutate(() =>
+      this.api.update(this.key, toPatch(patch), this.api.pointsFieldFor(this.boardId)),
+    );
   }
 
   private async selectTransition(transitionId: string): Promise<void> {

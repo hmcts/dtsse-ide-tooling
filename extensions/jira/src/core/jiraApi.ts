@@ -1,3 +1,4 @@
+import { TwgError } from './errors';
 import { allOf, stripOrderBy } from './jql';
 import { toHistory, toIssueDetail, toIssues, toSprint, toTransitions, toUser } from './raw';
 import type { TwgClient } from './twgClient';
@@ -26,6 +27,7 @@ const num = (value: unknown): number | undefined => (typeof value === 'number' ?
 export const DEFAULT_POINTS_FIELD = 'customfield_10034';
 const SPRINT_FIELD = 'customfield_10020';
 const PAGE_SIZE = 100;
+const MAX_HISTORY_PAGES = 10;
 
 export interface IssuePatch {
   summary?: string;
@@ -61,14 +63,14 @@ export function updateArgs(key: string, patch: IssuePatch, pointsField = DEFAULT
   if (patch.assignee !== undefined) args.push('--assignee', patch.assignee);
   if (patch.priority !== undefined) args.push('--priority', patch.priority);
   if (patch.points === null) args.push('--field', `${pointsField}=null`);
-  else if (patch.points !== undefined) args.push('--story-points', String(patch.points));
+  else if (patch.points !== undefined) args.push('--field', `${pointsField}=${patch.points}`);
   if (patch.labels !== undefined) args.push('--labels', patch.labels.join(','));
   if (patch.sprint !== undefined) args.push('--sprint', String(patch.sprint));
   return args;
 }
 
 export class JiraApi {
-  pointsField = DEFAULT_POINTS_FIELD;
+  private readonly pointsFields = new Map<number, string>();
 
   constructor(private readonly client: TwgClient) {}
 
@@ -77,6 +79,11 @@ export class JiraApi {
     const user = toUser(data);
     if (!user) throw new Error('twg did not return the current user.');
     return user;
+  }
+
+  /** The story points field of a board read earlier, or the usual one. */
+  pointsFieldFor(boardId: number | undefined): string {
+    return (boardId === undefined ? undefined : this.pointsFields.get(boardId)) ?? DEFAULT_POINTS_FIELD;
   }
 
   private toBoardRef(value: unknown): BoardRef | undefined {
@@ -146,7 +153,7 @@ export class JiraApi {
       isRaw(data.estimation) && isRaw(data.estimation.field) ? str(data.estimation.field.fieldId) : undefined;
     const location = isRaw(data.location) ? data.location : {};
     const pointsField = estimation ?? DEFAULT_POINTS_FIELD;
-    this.pointsField = pointsField;
+    this.pointsFields.set(id, pointsField);
     return {
       id,
       name: str(data.name) ?? String(id),
@@ -228,7 +235,7 @@ export class JiraApi {
     jql: string,
     options: { max?: number; fields?: string; pointsField?: string } = {},
   ): Promise<Issue[]> {
-    const pointsField = options.pointsField ?? this.pointsField;
+    const pointsField = options.pointsField ?? DEFAULT_POINTS_FIELD;
     const max = options.max ?? 300;
     const issues: Issue[] = [];
     let cursor: string | undefined;
@@ -252,7 +259,33 @@ export class JiraApi {
     return issues.slice(0, max);
   }
 
-  async issue(key: string): Promise<IssueDetail> {
+  /**
+   * Issues by key. A key that cannot be read is reported as missing rather than failing the rest; it is only
+   * worked out when the combined query fails, because a query that succeeds simply omits what it cannot see.
+   */
+  async queryKeys(keys: readonly string[]): Promise<{ issues: Issue[]; missing: string[] }> {
+    try {
+      const issues = await this.query(`key in (${keys.join(',')})`, { max: keys.length });
+      return { issues, missing: [] };
+    } catch (error) {
+      if (!(error instanceof TwgError) || error.kind !== 'command') throw error;
+    }
+    const issues: Issue[] = [];
+    const missing: string[] = [];
+    await Promise.all(
+      keys.map(async (key) => {
+        try {
+          issues.push(...(await this.query(`key = ${key}`, { max: 1 })));
+        } catch (error) {
+          if (!(error instanceof TwgError) || error.kind !== 'command') throw error;
+          missing.push(key);
+        }
+      }),
+    );
+    return { issues, missing };
+  }
+
+  async issue(key: string, pointsField = DEFAULT_POINTS_FIELD): Promise<IssueDetail> {
     const fields = [
       'summary',
       'description',
@@ -262,7 +295,7 @@ export class JiraApi {
       'issuetype',
       'labels',
       'parent',
-      this.pointsField,
+      pointsField,
       SPRINT_FIELD,
       'issuelinks',
       'updated',
@@ -278,23 +311,33 @@ export class JiraApi {
       '--fields',
       fields,
     ]);
-    const detail = toIssueDetail(list(data)[0], this.pointsField);
+    const detail = toIssueDetail(list(data)[0], pointsField);
     if (!detail) throw new Error(`${key} was not found.`);
     return detail;
   }
 
+  /** The latest `max` changes, newest first. twg lists the changelog oldest first, so this reads to the end. */
   async history(key: string, max = 100): Promise<HistoryEntry[]> {
-    const { data } = await this.client.call<unknown>([
-      'jira',
-      'workitem',
-      'changelog',
-      'query',
-      '--issue-id',
-      key,
-      '--first',
-      String(max),
-    ]);
-    return toHistory(data).reverse();
+    const entries: HistoryEntry[] = [];
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      const args = [
+        'jira',
+        'workitem',
+        'changelog',
+        'query',
+        '--issue-id',
+        key,
+        '--first',
+        String(PAGE_SIZE),
+      ];
+      if (cursor) args.push('--after', cursor);
+      const { data, pageInfo } = await this.client.call<unknown>(args);
+      entries.push(...toHistory(data));
+      cursor = pageInfo?.hasNextPage ? pageInfo.nextCursor : undefined;
+    } while (cursor && ++pages < MAX_HISTORY_PAGES);
+    return entries.slice(-max).reverse();
   }
 
   async transitions(key: string): Promise<Transition[]> {
@@ -322,8 +365,8 @@ export class JiraApi {
     await this.client.call(args, { writeKey: key });
   }
 
-  async update(key: string, patch: IssuePatch): Promise<void> {
-    await this.client.call(updateArgs(key, patch, this.pointsField), { writeKey: key });
+  async update(key: string, patch: IssuePatch, pointsField = DEFAULT_POINTS_FIELD): Promise<void> {
+    await this.client.call(updateArgs(key, patch, pointsField), { writeKey: key });
   }
 
   async addComment(key: string, markdown: string): Promise<void> {

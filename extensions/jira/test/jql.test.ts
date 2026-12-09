@@ -19,6 +19,15 @@ describe('jql', () => {
     expect(stripOrderBy('project = X ORDER BY Rank ASC')).toBe('project = X');
     expect(stripOrderBy('project = X order  by updated')).toBe('project = X');
     expect(stripOrderBy('summary ~ "order by x"')).toBe('summary ~ "order by x"');
+    expect(stripOrderBy('summary ~ "a order by x"')).toBe('summary ~ "a order by x"');
+    expect(stripOrderBy('a in (1) order by Rank')).toBe('a in (1)');
+    expect(stripOrderBy('  project = X  \n ORDER\tBY\tRank  ')).toBe('project = X');
+    expect(stripOrderBy('project = X order by')).toBe('project = X order by');
+    expect(stripOrderBy('reorder by x order  by')).toBe('reorder by x order  by');
+    expect(stripOrderBy('x = 1 ORDER BY a, order by b')).toBe('x = 1');
+    expect(stripOrderBy('order by x')).toBe('order by x');
+    expect(stripOrderBy('x = 1')).toBe('x = 1');
+    expect(stripOrderBy(`${' order'.repeat(20_000)} x`).length).toBeGreaterThan(0);
   });
 
   it('combines clauses with and, skipping blanks', () => {
