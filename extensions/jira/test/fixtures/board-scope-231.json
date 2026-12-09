@@ -1,0 +1,161 @@
+{
+  "apiVersion": "v2",
+  "command": "jira.board.scope.query",
+  "request": {
+    "boardId": "231",
+    "site": "hmcts.atlassian.net"
+  },
+  "data": {
+    "id": 231,
+    "name": "POD1 - HDPIP Board",
+    "type": "scrum",
+    "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/agile/1.0/board/231/configuration",
+    "location": {
+      "type": "project",
+      "key": "HDPI",
+      "id": "10020",
+      "self": "https://hmcts.atlassian.net/rest/api/2/project/10020",
+      "name": "Housing Dispute Policy Infrastructure "
+    },
+    "filter": {
+      "id": "10381",
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/filter/10381"
+    },
+    "columnConfig": {
+      "columns": [
+        {
+          "name": "To Do",
+          "statuses": [
+            {
+              "id": "10197",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10197"
+            },
+            {
+              "id": "10004",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10004"
+            }
+          ]
+        },
+        {
+          "name": "In Dev",
+          "statuses": [
+            {
+              "id": "3",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/3"
+            },
+            {
+              "id": "10135",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10135"
+            },
+            {
+              "id": "10006",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10006"
+            },
+            {
+              "id": "10303",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10303"
+            }
+          ]
+        },
+        {
+          "name": "Ready For Dev Assurance",
+          "statuses": [
+            {
+              "id": "10301",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10301"
+            },
+            {
+              "id": "10018",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10018"
+            }
+          ]
+        },
+        {
+          "name": "In Dev Assurance",
+          "statuses": [
+            {
+              "id": "10302",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10302"
+            }
+          ]
+        },
+        {
+          "name": "Ready For QA",
+          "statuses": [
+            {
+              "id": "10056",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10056"
+            }
+          ]
+        },
+        {
+          "name": "In QA",
+          "statuses": [
+            {
+              "id": "10107",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10107"
+            }
+          ]
+        },
+        {
+          "name": "Blocked",
+          "statuses": [
+            {
+              "id": "10003",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10003"
+            }
+          ]
+        },
+        {
+          "name": "Ready For Sign off",
+          "statuses": [
+            {
+              "id": "10048",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10048"
+            },
+            {
+              "id": "10123",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10123"
+            }
+          ]
+        },
+        {
+          "name": "Closed",
+          "statuses": [
+            {
+              "id": "6",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/6"
+            },
+            {
+              "id": "10037",
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/10037"
+            }
+          ]
+        }
+      ],
+      "constraintType": "none"
+    },
+    "estimation": {
+      "type": "field",
+      "field": {
+        "fieldId": "customfield_10034",
+        "displayName": "Story Points"
+      }
+    },
+    "ranking": {
+      "rankCustomFieldId": 10019
+    }
+  },
+  "meta": {
+    "resourceClass": "entity",
+    "sourceMode": "native",
+    "resourceType": "jira.board-scope",
+    "backend": "agg",
+    "meta": {
+      "resourceClass": "entity",
+      "sourceMode": "rest",
+      "apiVersion": "agile-v1",
+      "resourceType": "jira.board-scope"
+    }
+  }
+}

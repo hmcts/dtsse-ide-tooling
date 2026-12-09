@@ -1,0 +1,278 @@
+{
+  "apiVersion": "v2",
+  "command": "jira.sprint.workitems.query",
+  "request": {
+    "sprintId": "997",
+    "maxResults": 3,
+    "fields": "summary,status,assignee,priority,issuetype,updated,parent,customfield_10034,labels",
+    "site": "hmcts.atlassian.net"
+  },
+  "data": {
+    "issues": [
+      {
+        "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+        "id": "683905",
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/agile/1.0/issue/683905",
+        "key": "VIBE-146",
+        "fields": {
+          "summary": "Work item summary 1",
+          "issuetype": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/issuetype/10001",
+            "id": "10001",
+            "description": "Created by Jira Agile - do not edit or delete. Issue type for a user story.",
+            "name": "Story",
+            "subtask": false,
+            "avatarId": 10315,
+            "hierarchyLevel": 0
+          },
+          "parent": {
+            "id": "683907",
+            "key": "VIBE-145",
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/issue/683907",
+            "fields": {
+              "summary": "Work item summary 2",
+              "status": {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/6",
+                "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+                "name": "Closed",
+                "id": "6",
+                "statusCategory": {
+                  "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/statuscategory/3",
+                  "id": 3,
+                  "key": "done",
+                  "colorName": "green",
+                  "name": "Done"
+                }
+              },
+              "priority": {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/priority/10002",
+                "name": "3-Medium",
+                "id": "10002"
+              },
+              "issuetype": {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/issuetype/10000",
+                "id": "10000",
+                "description": "A collection of related bugs, stories, and tasks.",
+                "name": "Epic",
+                "subtask": false,
+                "hierarchyLevel": 1
+              }
+            }
+          },
+          "assignee": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+            "accountId": "712020:00000000-0000-4000-8000-000000000001",
+            "emailAddress": "user1@example.test",
+            "displayName": "Alex Morgan",
+            "active": true,
+            "timeZone": "Europe/London",
+            "accountType": "atlassian"
+          },
+          "customfield_10034": 5,
+          "priority": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/priority/10001",
+            "name": "2-High",
+            "id": "10001"
+          },
+          "updated": "2025-12-01T15:15:24.657+0000",
+          "status": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/6",
+            "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+            "name": "Closed",
+            "id": "6",
+            "statusCategory": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/statuscategory/3",
+              "id": 3,
+              "key": "done",
+              "colorName": "green",
+              "name": "Done"
+            }
+          },
+          "labels": ["CaTH"]
+        },
+        "url": "https://hmcts.atlassian.net/browse/VIBE-146"
+      },
+      {
+        "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+        "id": "684130",
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/agile/1.0/issue/684130",
+        "key": "VIBE-149",
+        "fields": {
+          "summary": "Work item summary 3",
+          "issuetype": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/issuetype/10001",
+            "id": "10001",
+            "description": "Created by Jira Agile - do not edit or delete. Issue type for a user story.",
+            "name": "Story",
+            "subtask": false,
+            "avatarId": 10315,
+            "hierarchyLevel": 0
+          },
+          "parent": {
+            "id": "683985",
+            "key": "VIBE-148",
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/issue/683985",
+            "fields": {
+              "summary": "Work item summary 4",
+              "status": {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/6",
+                "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+                "name": "Closed",
+                "id": "6",
+                "statusCategory": {
+                  "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/statuscategory/3",
+                  "id": 3,
+                  "key": "done",
+                  "colorName": "green",
+                  "name": "Done"
+                }
+              },
+              "priority": {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/priority/10001",
+                "name": "2-High",
+                "id": "10001"
+              },
+              "issuetype": {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/issuetype/10000",
+                "id": "10000",
+                "description": "A collection of related bugs, stories, and tasks.",
+                "name": "Epic",
+                "subtask": false,
+                "hierarchyLevel": 1
+              }
+            }
+          },
+          "assignee": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/user?accountId=61558e9799b4b8006a64b610",
+            "accountId": "712020:00000000-0000-4000-8000-000000000002",
+            "emailAddress": "user2@example.test",
+            "displayName": "Sam Taylor",
+            "active": true,
+            "timeZone": "Europe/London",
+            "accountType": "atlassian"
+          },
+          "customfield_10034": 2,
+          "priority": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/priority/10001",
+            "name": "2-High",
+            "id": "10001"
+          },
+          "updated": "2025-12-01T15:15:24.820+0000",
+          "status": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/6",
+            "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+            "name": "Closed",
+            "id": "6",
+            "statusCategory": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/statuscategory/3",
+              "id": 3,
+              "key": "done",
+              "colorName": "green",
+              "name": "Done"
+            }
+          },
+          "labels": ["CaTH"]
+        },
+        "url": "https://hmcts.atlassian.net/browse/VIBE-149"
+      },
+      {
+        "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+        "id": "683764",
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/agile/1.0/issue/683764",
+        "key": "VIBE-150",
+        "fields": {
+          "summary": "Work item summary 5",
+          "issuetype": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/issuetype/10001",
+            "id": "10001",
+            "description": "Created by Jira Agile - do not edit or delete. Issue type for a user story.",
+            "name": "Story",
+            "subtask": false,
+            "avatarId": 10315,
+            "hierarchyLevel": 0
+          },
+          "parent": {
+            "id": "683907",
+            "key": "VIBE-145",
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/issue/683907",
+            "fields": {
+              "summary": "Work item summary 6",
+              "status": {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/6",
+                "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+                "name": "Closed",
+                "id": "6",
+                "statusCategory": {
+                  "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/statuscategory/3",
+                  "id": 3,
+                  "key": "done",
+                  "colorName": "green",
+                  "name": "Done"
+                }
+              },
+              "priority": {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/priority/10002",
+                "name": "3-Medium",
+                "id": "10002"
+              },
+              "issuetype": {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/issuetype/10000",
+                "id": "10000",
+                "description": "A collection of related bugs, stories, and tasks.",
+                "name": "Epic",
+                "subtask": false,
+                "hierarchyLevel": 1
+              }
+            }
+          },
+          "assignee": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/user?accountId=61558e9799b4b8006a64b610",
+            "accountId": "712020:00000000-0000-4000-8000-000000000002",
+            "emailAddress": "user2@example.test",
+            "displayName": "Sam Taylor",
+            "active": true,
+            "timeZone": "Europe/London",
+            "accountType": "atlassian"
+          },
+          "customfield_10034": 2,
+          "priority": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/priority/10001",
+            "name": "2-High",
+            "id": "10001"
+          },
+          "updated": "2025-12-01T15:15:24.956+0000",
+          "status": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/status/6",
+            "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+            "name": "Closed",
+            "id": "6",
+            "statusCategory": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/2/statuscategory/3",
+              "id": 3,
+              "key": "done",
+              "colorName": "green",
+              "name": "Done"
+            }
+          },
+          "labels": ["CaTH"]
+        },
+        "url": "https://hmcts.atlassian.net/browse/VIBE-150"
+      }
+    ],
+    "total": 19,
+    "startAt": 0,
+    "maxResults": 3
+  },
+  "meta": {
+    "resourceClass": "entity",
+    "sourceMode": "native",
+    "resourceType": "jira.workitem",
+    "backend": "agg",
+    "meta": {
+      "resourceClass": "entity",
+      "sourceMode": "rest",
+      "apiVersion": "agile-v1",
+      "resourceType": "jira.workitem"
+    }
+  }
+}

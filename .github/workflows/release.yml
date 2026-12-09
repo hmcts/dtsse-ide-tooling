@@ -14,6 +14,7 @@ on:
       - extensions/template-preview/**
       - extensions/notify/**
       - extensions/jenkins/**
+      - extensions/jira/**
       - package.json
       - package-lock.json
 
@@ -54,6 +55,9 @@ jobs:
           fi
           if touched extensions/jenkins package.json package-lock.json; then
             matrix+=('{"name":"HMCTS Builds","directory":"extensions/jenkins","package":"","vsix":"hmcts-builds","tag_prefix":"jenkins-vscode-v","latest":false}')
+          fi
+          if touched extensions/jira package.json package-lock.json; then
+            matrix+=('{"name":"HMCTS Jira Boards","directory":"extensions/jira","package":"","vsix":"hmcts-jira-boards","tag_prefix":"jira-vscode-v","latest":false}')
           fi
           json="[$(IFS=,; echo "${matrix[*]}")]"
           echo "releasing: ${json}"

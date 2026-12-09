@@ -1,0 +1,52 @@
+{
+  "apiVersion": "v2",
+  "command": "jira.board.quick-filter.query",
+  "request": {
+    "site": "hmcts.atlassian.net",
+    "boardId": "718"
+  },
+  "data": {
+    "quickFilters": [
+      {
+        "id": 6128,
+        "boardId": 718,
+        "name": "Assigned to me",
+        "jql": "assignee = currentUser()",
+        "description": "Displays work items which are currently assigned to the current user",
+        "position": 0
+      },
+      {
+        "id": 6129,
+        "boardId": 718,
+        "name": "Recently Updated",
+        "jql": "updatedDate >= -1d",
+        "description": "Displays work items which have been updated in the last day",
+        "position": 1
+      },
+      {
+        "id": 11474,
+        "boardId": 718,
+        "name": "Deployed to production",
+        "jql": "deploymentEnvironmentType ~ \"production\"",
+        "description": "Issues linked to deployments that are in production.",
+        "position": 2
+      }
+    ],
+    "total": 3,
+    "startAt": 0,
+    "maxResults": 50,
+    "isLast": true
+  },
+  "meta": {
+    "resourceClass": "entity",
+    "sourceMode": "native",
+    "resourceType": "jira.board-quick-filter",
+    "backend": "agg",
+    "meta": {
+      "resourceClass": "entity",
+      "sourceMode": "rest",
+      "apiVersion": "agile-v1",
+      "resourceType": "jira.board-quick-filter"
+    }
+  }
+}
