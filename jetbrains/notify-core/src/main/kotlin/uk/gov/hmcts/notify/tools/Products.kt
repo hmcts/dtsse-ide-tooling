@@ -21,6 +21,11 @@ data class NotifyProduct(
 private fun product(id: String, label: String, vault: String, secret: String, note: String? = null) =
     NotifyProduct(id, label, vault, secret, note)
 
+private const val UK_GOV_NOTIFY_API_KEY = "uk-gov-notify-api-key"
+private const val GOVUK_NOTIFY_API_KEY = "govuk-notify-api-key"
+private const val NOTIFY_API_KEY = "notify-api-key"
+private const val NO_CHART = "unverified: no chart in the workspace"
+
 // Each entry is the secret the service mounts from its AAT vault, per its chart or HelmRelease `keyVaults:` block
 // and app config. A product with more than one key gets one entry per key, as each key may belong to a different
 // Notify service.
@@ -33,9 +38,9 @@ private fun product(id: String, label: String, vault: String, secret: String, no
 val BUILT_IN_PRODUCTS: List<NotifyProduct> =
     Collections.unmodifiableList(
         listOf(
-            product("adoption", "Adoption", "adoption-aat", "uk-gov-notify-api-key"),
+            product("adoption", "Adoption", "adoption-aat", UK_GOV_NOTIFY_API_KEY),
             product("aac", "Manage Case Assignment (NoC)", "aac-aat", "notify-mca-api-key-secret", "NoC emails for every service"),
-            product("cath", "CaTH", "cath-aat", "govuk-notify-api-key"),
+            product("cath", "CaTH", "cath-aat", GOVUK_NOTIFY_API_KEY),
             product(
                 "civil",
                 "Civil",
@@ -43,17 +48,17 @@ val BUILT_IN_PRODUCTS: List<NotifyProduct> =
                 "gov-notify-pretends-api-key",
                 "AAT's civil-service uses this key instead of the base gov-notify-api-key",
             ),
-            product("cmc", "CMC", "cmc-aat", "notify-api-key"),
+            product("cmc", "CMC", "cmc-aat", NOTIFY_API_KEY),
             product("em-ccdorc", "EM CCD orchestrator", "em-ccdorc-aat", "notification-api-key"),
             product("em-hrs", "EM hearing recordings", "em-hrs-api-aat", "notification-api-key"),
             product("et", "ET (callbacks, SYA)", "et-aat", "gov-notify-api-key"),
-            product("et-pet", "ET PET (ET1/ET3)", "et-pet-aat", "govuk-notify-api-key"),
+            product("et-pet", "ET PET (ET1/ET3)", "et-pet-aat", GOVUK_NOTIFY_API_KEY),
             product("finrem", "FinRem", "finrem-aat", "gov-uk-notification-key"),
-            product("fpl", "FPL", "fpl-aat", "notify-api-key"),
+            product("fpl", "FPL", "fpl-aat", NOTIFY_API_KEY),
             product("ia", "IA (asylum)", "ia-aat", "ia-gov-notify-key"),
             product("ia-bail", "IA (bail)", "ia-aat", "ia-bail-gov-notify-key"),
-            product("idam", "IDAM", "idam-idam-aat", "notify-api-key"),
-            product("nfdiv", "NFDiv", "nfdiv-aat", "uk-gov-notify-api-key"),
+            product("idam", "IDAM", "idam-idam-aat", NOTIFY_API_KEY),
+            product("nfdiv", "NFDiv", "nfdiv-aat", UK_GOV_NOTIFY_API_KEY),
             product("payment-email", "Payments (email)", "ccpay-aat", "notifications-email-apikey"),
             product("payment-letter", "Payments (letters)", "ccpay-aat", "notifications-letter-apikey"),
             product("pcs", "PCS", "pcs-aat", "gov-notify-key"),
@@ -61,15 +66,15 @@ val BUILT_IN_PRODUCTS: List<NotifyProduct> =
             product("probate-bo", "Probate back office", "probate-aat", "probate-bo-govNotifyApiKey", "primary rotation slot"),
             product("probate-invite", "Probate executor invites", "probate-aat", "probate-notify-invite-apikey", "primary rotation slot"),
             product("pt", "PT", "pt-kv1-aat", "gov-notify-key"),
-            product("sptribs", "SPTribs", "sptribs-aat", "uk-gov-notify-api-key"),
+            product("sptribs", "SPTribs", "sptribs-aat", UK_GOV_NOTIFY_API_KEY),
             product("sscs", "SSCS", "sscs-aat", "notification-key", "live key; notification-test-key is for test recipients"),
-            product("div", "Divorce (legacy)", "div-aat", "uk-gov-notify-api-key"),
-            product("tax-tribunals", "Tax tribunals", "tax-tribunals-cft-aat", "govuk-notify-api-key"),
-            product("deed-poll", "Deed poll", "deed-poll-aat", "notify-api-key", "unverified: no chart in the workspace"),
-            product("enforcement", "Enforcement", "enforcement-aat", "govnotify-test-key", "unverified: no chart in the workspace"),
-            product("fis", "FIS", "fis-kv-aat", "uk-gov-notify-api-key", "unverified: the app reads it, but the chart doesn't mount it"),
+            product("div", "Divorce (legacy)", "div-aat", UK_GOV_NOTIFY_API_KEY),
+            product("tax-tribunals", "Tax tribunals", "tax-tribunals-cft-aat", GOVUK_NOTIFY_API_KEY),
+            product("deed-poll", "Deed poll", "deed-poll-aat", NOTIFY_API_KEY, NO_CHART),
+            product("enforcement", "Enforcement", "enforcement-aat", "govnotify-test-key", NO_CHART),
+            product("fis", "FIS", "fis-kv-aat", UK_GOV_NOTIFY_API_KEY, "unverified: the app reads it, but the chart doesn't mount it"),
             product("hmc", "HMC", "hmc-aat", "notify-hmc-api-key", "unverified: no chart mounts it"),
-            product("hwf", "Help with Fees (staff)", "help-with-fees-aat", "hwf-staff-notify-api-key", "unverified: no chart in the workspace"),
+            product("hwf", "Help with Fees (staff)", "help-with-fees-aat", "hwf-staff-notify-api-key", NO_CHART),
         ),
     )
 

@@ -33,9 +33,9 @@ dependencies {
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
-    testRuntimeOnly(libs.junit.platform.launcher)
     // The IDE test runtime needs JUnit 4, and the vintage engine runs the platform fixture test.
     testImplementation(libs.junit4)
+    testRuntimeOnly(libs.junit.platform.launcher)
     testRuntimeOnly(libs.junit.vintage)
 }
 
@@ -46,6 +46,7 @@ val webviewBundle = layout.buildDirectory.dir("generated/webview")
 
 val buildWebview =
     tasks.register<Exec>("buildWebview") {
+        group = "build"
         description = "Bundles the Notify webviews with the extension's esbuild config."
         dependsOn(rootProject.tasks.named("npmCi"))
         workingDir = extensionDir.asFile

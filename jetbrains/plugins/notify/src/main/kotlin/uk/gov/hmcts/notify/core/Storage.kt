@@ -53,6 +53,7 @@ fun writeSidecar(root: Path, file: Path, data: JsonObject) {
     try {
         Files.writeString(root.resolve(SIDECAR_FOLDER).resolve(".gitignore"), "*\n", StandardOpenOption.CREATE_NEW)
     } catch (_: FileAlreadyExistsException) {
+        // The sidecar already has its .gitignore.
     }
     Files.writeString(file, prettyJson(data) + "\n")
 }

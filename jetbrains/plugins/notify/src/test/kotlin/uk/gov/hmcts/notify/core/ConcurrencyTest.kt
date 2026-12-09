@@ -68,7 +68,7 @@ class ConcurrencyTest {
             events.add("run $request")
             gate?.takeIf { request == "first" }?.await(5, TimeUnit.SECONDS)
             if (cancel.isCancelled) throw java.util.concurrent.CancellationException()
-            if (request == "bad") throw IllegalStateException("bad request")
+            check(request != "bad") { "bad request" }
             return request.uppercase()
         }
 

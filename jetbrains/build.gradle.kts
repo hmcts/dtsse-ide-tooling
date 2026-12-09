@@ -14,6 +14,7 @@ val repoRoot: Directory = layout.projectDirectory.dir("..")
 
 // The webview bundles are built from the npm workspaces, so the plugins that host them share one install.
 tasks.register<Exec>("npmCi") {
+    group = "build"
     description = "Installs the npm workspaces' dependencies, which the webview bundles are built from."
     workingDir = repoRoot.asFile
     val windows = System.getProperty("os.name").startsWith("Windows")

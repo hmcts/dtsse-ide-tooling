@@ -197,7 +197,7 @@ class KeyStoreTest {
         val release = CountDownLatch(1)
         val keys = KeyStore { _, _ ->
             reads.incrementAndGet()
-            release.await(5, TimeUnit.SECONDS)
+            assertTrue(release.await(5, TimeUnit.SECONDS))
             "key"
         }
         val pool = Executors.newFixedThreadPool(4)
@@ -216,7 +216,7 @@ class KeyStoreTest {
     fun `gives every waiting caller the failure of the shared read`() {
         val release = CountDownLatch(1)
         val keys = KeyStore { _, _ ->
-            release.await(5, TimeUnit.SECONDS)
+            assertTrue(release.await(5, TimeUnit.SECONDS))
             throw KeyVaultError("down")
         }
         val pool = Executors.newFixedThreadPool(2)

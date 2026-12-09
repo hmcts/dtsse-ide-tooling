@@ -101,7 +101,7 @@ class FakePanel(title: String, private val onMessage: (String) -> Unit) : Editor
     }
 
     override fun setTitle(title: String) {
-        if (failSetTitle) throw IllegalStateException("no title")
+        check(!failSetTitle) { "no title" }
         this.title = title
     }
 

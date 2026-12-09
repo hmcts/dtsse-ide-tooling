@@ -97,19 +97,31 @@ class NotifyWebviewBrowserTest : BasePlatformTestCase() {
                 page.host.post(json)
             }
 
-            override fun setTitle(title: String) {}
+            override fun setTitle(title: String) {
+                // Not exercised by this test.
+            }
 
-            override fun copyToClipboard(text: String) {}
+            override fun copyToClipboard(text: String) {
+                // Not exercised by this test.
+            }
 
-            override fun openExternal(url: String) {}
+            override fun openExternal(url: String) {
+                // Not exercised by this test.
+            }
 
-            override fun showDiff(title: String, left: DiffSide, right: DiffSide) {}
+            override fun showDiff(title: String, left: DiffSide, right: DiffSide) {
+                // Not exercised by this test.
+            }
 
             override fun chooseDataFile(startIn: Path): Path? = null
 
-            override fun showError(message: String) {}
+            override fun showError(message: String) {
+                // Not exercised by this test.
+            }
 
-            override fun log(line: String) {}
+            override fun log(line: String) {
+                // Not exercised by this test.
+            }
         }
 
     fun testPickerBundleBootsAndTheSideViewAnswersIt() {
@@ -132,9 +144,13 @@ class NotifyWebviewBrowserTest : BasePlatformTestCase() {
                         page.host.post(json)
                     }
 
-                    override fun showError(message: String) {}
+                    override fun showError(message: String) {
+                        // Not exercised by this test.
+                    }
 
-                    override fun log(line: String) {}
+                    override fun log(line: String) {
+                        // Not exercised by this test.
+                    }
                 },
                 pool,
             )
