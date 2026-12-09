@@ -63,7 +63,7 @@ export class PrAlerts implements vscode.Disposable {
     try {
       delay = await this.poll();
     } catch (error) {
-      console.warn(`HMCTS Builds PR alerts: ${(error as Error).message}`);
+      console.warn(`HMCTS CFT Builds PR alerts: ${(error as Error).message}`);
     }
     this.schedule(delay, generation);
   }
