@@ -103,6 +103,18 @@ export function pickTransition(
   return { kind: 'none' };
 }
 
+/** The move for a drop: the transition the user chose when there is one, otherwise the first that reaches the column. */
+export function chooseMove(
+  column: BoardColumn,
+  current: StatusRef,
+  transitions: readonly Transition[],
+  transitionId?: string,
+): DropChoice {
+  if (transitionId === undefined) return pickTransition(column, current, transitions);
+  const transition = transitions.find((t) => t.id === transitionId);
+  return transition ? { kind: 'transition', transition } : { kind: 'none' };
+}
+
 /** Cards moved before Jira has confirmed it; a failed move puts the card back by forgetting it. */
 export class OptimisticMoves {
   private readonly pending = new Map<string, number>();

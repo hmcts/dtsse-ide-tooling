@@ -118,8 +118,12 @@ class TicketSession {
       case 'addComment':
         return this.mutate(() => this.api.addComment(this.key, message.markdown));
       case 'loadHistory': {
-        const entries = await this.deps.service.guard('history', () => this.api.history(this.key));
-        return this.host.post({ type: 'history', entries });
+        try {
+          const entries = await this.deps.service.guard('history', () => this.api.history(this.key));
+          return this.host.post({ type: 'history', entries });
+        } catch (error) {
+          return this.host.post({ type: 'historyError', message: errorText(error) });
+        }
       }
       case 'openTicket':
         return this.openOther(message.key, this.boardId);

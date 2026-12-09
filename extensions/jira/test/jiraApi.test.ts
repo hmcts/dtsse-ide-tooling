@@ -346,24 +346,130 @@ describe('JiraApi queryKeys', () => {
   it('rethrows other failures met while reading single keys', async () => {
     let calls = 0;
     const client = fakeClient(() => {
-      throw calls++ === 0 ? new TwgError('command', 'bad jql') : new TwgError('timeout', 'slow');
+      throw calls++ === 0 ? new TwgError('command', 'Issue does not exist') : new TwgError('timeout', 'slow');
     });
     await expect(new JiraApi(client).queryKeys(['A-1'])).rejects.toThrow('slow');
+  });
+
+  it('keeps the keys when the query fails for a reason other than a missing issue', async () => {
+    for (const error of [
+      new TwgError('command', 'Service unavailable', { statusCode: 503 }),
+      new TwgError('command', 'Too many requests', { statusCode: 429 }),
+      new TwgError('command', 'twg exited with 1'),
+      new TwgError('timeout', 'slow'),
+    ]) {
+      const client = fakeClient(() => {
+        throw error;
+      });
+      await expect(new JiraApi(client).queryKeys(['A-1'])).rejects.toBe(error);
+      expect(client.calls).toHaveLength(1);
+    }
+  });
+
+  it('treats a 404 or a permission error as a missing key', async () => {
+    const client = fakeClient(
+      when('jira workitem query', (args) => {
+        const jql = args[args.indexOf('--jql') + 1] ?? '';
+        if (jql.includes(',')) throw new TwgError('command', 'Not found', { statusCode: 404 });
+        if (jql.includes('B-2')) throw new TwgError('command', 'You do not have permission to see it');
+        return data({ issues: jql.includes('A-1') ? [{ key: 'A-1', fields: {} }] : [] });
+      }),
+    );
+    const result = await new JiraApi(client).queryKeys(['A-1', 'B-2', 'C-3']);
+    expect(result.issues.map((i) => i.key)).toEqual(['A-1']);
+    expect(result.missing.sort()).toEqual(['B-2', 'C-3']);
+  });
+});
+
+describe('JiraApi text sent by file', () => {
+  const recorder = () => {
+    const files: { text: string; path: string; removed: boolean }[] = [];
+    const tempFile = async <T>(text: string, task: (path: string) => Promise<T>): Promise<T> => {
+      const file = { text, path: `/tmp/f${files.length}.md`, removed: false };
+      files.push(file);
+      try {
+        return await task(file.path);
+      } finally {
+        file.removed = true;
+      }
+    };
+    return { files, tempFile };
+  };
+
+  it('sends a description by file and removes the file afterwards', async () => {
+    const client = fakeClient(() => data({}));
+    const { files, tempFile } = recorder();
+    await new JiraApi(client, tempFile).update('A-1', { descriptionMarkdown: '# D' });
+    expect(files).toEqual([{ text: '# D', path: '/tmp/f0.md', removed: true }]);
+    expect(client.calls[0]?.args).toEqual([
+      'jira',
+      'workitem',
+      'update',
+      '--id',
+      'A-1',
+      '--description-file',
+      '/tmp/f0.md',
+      '--description-format',
+      'markdown',
+    ]);
+  });
+
+  it('removes the file when the call fails, and makes none when there is no description', async () => {
+    const { files, tempFile } = recorder();
+    const failing = fakeClient(() => {
+      throw new Error('boom');
+    });
+    await expect(new JiraApi(failing, tempFile).update('A-1', { descriptionMarkdown: 'x' })).rejects.toThrow(
+      'boom',
+    );
+    expect(files[0]?.removed).toBe(true);
+    const client = fakeClient(() => data({}));
+    await new JiraApi(client, tempFile).update('A-1', { summary: 'S' });
+    expect(files).toHaveLength(1);
+  });
+
+  it('sends a short comment inline and a long one by file', async () => {
+    const client = fakeClient(() => data({}));
+    const { files, tempFile } = recorder();
+    const api = new JiraApi(client, tempFile);
+    await api.addComment('A-1', 'short');
+    expect(client.calls[0]?.args).toContain('--body');
+    expect(files).toHaveLength(0);
+    const long = 'x'.repeat(5000);
+    await api.addComment('A-1', long);
+    expect(client.calls[1]?.args).toEqual([
+      'jira',
+      'workitem',
+      'comment',
+      'create',
+      '--issue-id',
+      'A-1',
+      '--body-file',
+      '/tmp/f0.md',
+      '--body-format',
+      'markdown',
+    ]);
+    expect(files).toEqual([{ text: long, path: '/tmp/f0.md', removed: true }]);
   });
 });
 
 describe('updateArgs', () => {
   it('builds one flag per changed field, sending text as markdown', () => {
     expect(
-      updateArgs('A-1', {
-        summary: 'S',
-        descriptionMarkdown: '# D',
-        assignee: 'me',
-        priority: '2-High',
-        points: 3,
-        labels: ['a', 'b'],
-        sprint: 12,
-      }),
+      updateArgs(
+        'A-1',
+        {
+          summary: 'S',
+          descriptionMarkdown: '# D',
+          assignee: 'me',
+          priority: '2-High',
+          points: 3,
+          labels: ['a', 'b'],
+          sprint: 12,
+        },
+        undefined,
+        '/tmp/d.md',
+      ),
     ).toEqual([
       'jira',
       'workitem',
@@ -372,8 +478,8 @@ describe('updateArgs', () => {
       'A-1',
       '--summary',
       'S',
-      '--description',
-      '# D',
+      '--description-file',
+      '/tmp/d.md',
       '--description-format',
       'markdown',
       '--assignee',

@@ -68,7 +68,15 @@ export class WebviewHost<In, Out> implements vscode.Disposable {
   }
 
   onDidChangeVisibility(listener: (visible: boolean) => void): void {
-    this.disposables.push(this.panel.onDidChangeViewState(() => listener(this.panel.visible)));
+    let previous = this.panel.visible;
+    this.disposables.push(
+      this.panel.onDidChangeViewState(() => {
+        const { visible } = this.panel;
+        if (visible === previous) return;
+        previous = visible;
+        listener(visible);
+      }),
+    );
   }
 
   dispose(): void {

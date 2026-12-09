@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildLanes,
+  chooseMove,
   columnCounts,
   columnForTransition,
   columnIndexOf,
@@ -153,6 +154,32 @@ describe('pickTransition', () => {
       kind: 'none',
     });
     expect(pickTransition(config.columns[2]!, current, [])).toEqual({ kind: 'none' });
+  });
+});
+
+describe('chooseMove', () => {
+  const current = { id: '1', name: 'Open', category: 'new' };
+  const transitions = [transition('11', 'Review'), transition('12', 'in progress')];
+
+  it('falls back to the first reachable status without a chosen transition', () => {
+    expect(chooseMove(config.columns[1]!, current, transitions)).toMatchObject({
+      transition: { id: '12' },
+    });
+  });
+
+  it('uses the chosen transition, even for a column the card is already in', () => {
+    expect(chooseMove(config.columns[1]!, current, transitions, '11')).toMatchObject({
+      kind: 'transition',
+      transition: { id: '11' },
+    });
+    const sameColumn = { id: '2', name: 'in progress', category: 'indeterminate' };
+    expect(chooseMove(config.columns[1]!, sameColumn, transitions, '11')).toMatchObject({
+      transition: { id: '11' },
+    });
+  });
+
+  it('refuses a chosen transition the issue no longer offers', () => {
+    expect(chooseMove(config.columns[1]!, current, transitions, '99')).toEqual({ kind: 'none' });
   });
 });
 

@@ -175,6 +175,21 @@ export function adfToHtml(doc: unknown): string {
 
 const escapeMarkdown = (text: string): string => text.replace(/([\\*_`[\]<])/g, '\\$1');
 
+const LIST_OR_QUOTE_START = /^( {0,3})(\d{1,9}[.)]|#{1,6}|[-+>])(?=\s|$)/;
+const RULE_LINE = /^( {0,3})(-{3,}|={3,})\s*$/;
+
+/** Escapes what would turn a line of plain paragraph text into a list, heading, quote, rule or table row. */
+function escapeLineStart(line: string): string {
+  const marker = LIST_OR_QUOTE_START.exec(line);
+  if (marker) {
+    const [whole, space = '', token = ''] = marker;
+    const escaped = /^\d/.test(token) ? `${token.slice(0, -1)}\\${token.slice(-1)}` : `\\${token}`;
+    return space + escaped + line.slice(whole.length);
+  }
+  if (RULE_LINE.test(line) || line.startsWith('|') || line.startsWith('>')) return `\\${line}`;
+  return line;
+}
+
 function markdownText(node: AdfNode): string {
   const raw = inlineText(node) ?? '';
   const isText = node.type === 'text';
@@ -230,7 +245,7 @@ function markdownBlock(node: AdfNode, ordinal = 0): string {
     case 'mediaGroup':
       return blocks(node);
     case 'paragraph':
-      return `${markdownInline(children(node))}\n\n`;
+      return `${markdownInline(children(node)).split('\n').map(escapeLineStart).join('\n')}\n\n`;
     case 'heading':
       return `${'#'.repeat(Math.min(6, Math.max(1, Number(attr(node, 'level')) || 1)))} ${markdownInline(children(node))}\n\n`;
     case 'bulletList':
@@ -323,10 +338,17 @@ function markIsSafe(mark: Mark): boolean {
   return mark.type !== 'link' || safeUrl(mark.attrs?.href) !== undefined;
 }
 
-/** A table cell holds one paragraph, since the markdown rendering flattens anything more. */
+/** A table cell holds one single-line paragraph, since the markdown rendering flattens anything more and a line break would split the row. */
 function cellIsSimple(node: AdfNode): boolean {
   const parts = children(node);
-  return parts.length <= 1 && parts.every((part) => part.type === 'paragraph');
+  return (
+    parts.length <= 1 &&
+    parts.every(
+      (part) =>
+        part.type === 'paragraph' &&
+        children(part).every((inline) => inline.type !== 'hardBreak' && !inline.text?.includes('\n')),
+    )
+  );
 }
 
 function nodeIsMarkdownSafe(node: AdfNode): boolean {

@@ -1,4 +1,5 @@
 import { adfIsMarkdownSafe, adfToHtml, adfToMarkdown } from './adf';
+import { isRaw, list, num, type Raw, str } from './json';
 import type {
   AllowedValue,
   ChangeItem,
@@ -14,14 +15,6 @@ import type {
   Transition,
   TransitionField,
 } from './types';
-
-type Raw = Record<string, unknown>;
-
-const isRaw = (value: unknown): value is Raw =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
-const num = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined);
-const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 export function toUser(value: unknown): JiraUser | undefined {
   if (!isRaw(value)) return undefined;

@@ -38,6 +38,12 @@ describe('parseBoardMessage', () => {
       key: 'A-1',
       column: 2,
     });
+    expect(parseBoardMessage({ type: 'moveCard', key: 'A-1', column: 2, transitionId: '31' })).toEqual({
+      type: 'moveCard',
+      key: 'A-1',
+      column: 2,
+      transitionId: '31',
+    });
     expect(parseBoardMessage({ type: 'openTicket', key: 'A-1' })).toEqual({ type: 'openTicket', key: 'A-1' });
     expect(parseBoardMessage({ type: 'openInJira', key: 'A-1' })).toEqual({ type: 'openInJira', key: 'A-1' });
     expect(parseBoardMessage({ type: 'cancelTransition', key: 'A-1' })).toEqual({
@@ -76,6 +82,7 @@ describe('parseBoardMessage', () => {
       { type: 'moveCard', key: 'A-1', column: -1 },
       { type: 'moveCard', key: 'A-1', column: 1.5 },
       { type: 'moveCard', key: 'A-1' },
+      { type: 'moveCard', key: 'A-1', column: 1, transitionId: 'x' },
       { type: 'openTicket', key: 'A-1 ; ls' },
       { type: 'submitTransition', key: 'A-1', transitionId: 'x', values: {}, comment: '' },
       { type: 'submitTransition', key: 'A-1', transitionId: '1', values: { a: 5 }, comment: '' },

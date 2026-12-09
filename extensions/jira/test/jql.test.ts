@@ -25,7 +25,15 @@ describe('jql', () => {
     expect(stripOrderBy('project = X order by')).toBe('project = X order by');
     expect(stripOrderBy('reorder by x order  by')).toBe('reorder by x order  by');
     expect(stripOrderBy('x = 1 ORDER BY a, order by b')).toBe('x = 1');
-    expect(stripOrderBy('order by x')).toBe('order by x');
+    expect(stripOrderBy('order by x')).toBe('');
+    expect(stripOrderBy('ORDER BY Rank ASC')).toBe('');
+    expect(stripOrderBy('project = X ORDER BY "Story Points" DESC')).toBe('project = X');
+    expect(stripOrderBy("project = X ORDER BY 'Story Points' DESC, Rank")).toBe('project = X');
+    expect(stripOrderBy('(a = 1)order by Rank')).toBe('(a = 1)');
+    expect(stripOrderBy('summary ~ "say \\"order by x\\"" order by Rank')).toBe(
+      'summary ~ "say \\"order by x\\""',
+    );
+    expect(stripOrderBy("summary ~ 'order by' ORDER BY Rank")).toBe("summary ~ 'order by'");
     expect(stripOrderBy('x = 1')).toBe('x = 1');
     expect(stripOrderBy(`${' order'.repeat(20_000)} x`).length).toBeGreaterThan(0);
   });

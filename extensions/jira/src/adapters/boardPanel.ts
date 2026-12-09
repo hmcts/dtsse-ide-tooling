@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
-import { columnForTransition, columnIndexOf, pickTransition } from '../core/board';
+import { chooseMove, columnForTransition, columnIndexOf } from '../core/board';
 import { errorText } from '../core/errors';
+import { browseUrl } from '../core/format';
 import { boardJql } from '../core/jql';
 import { type BoardToHost, type BoardView, type HostToBoard, parseBoardMessage } from '../core/messages';
 import { IssueCache } from '../core/poll';
@@ -107,7 +108,7 @@ class BoardSession {
     const column = columnForTransition(config, transition);
     if (column < 0) return false;
     this.host.panel.reveal(undefined, true);
-    this.host.post({ type: 'dropCard', key, column });
+    this.host.post({ type: 'dropCard', key, column, transitionId: transition.id });
     return true;
   }
 
@@ -141,7 +142,7 @@ class BoardSession {
         this.activeFilters = message.ids.filter((id) => this.quickFilters.some((q) => q.id === id));
         return this.loadIssues();
       case 'moveCard':
-        return this.moveCard(message.key, message.column);
+        return this.moveCard(message.key, message.column, message.transitionId);
       case 'submitTransition':
         return this.submitTransition(message.key, message.transitionId, message.values, message.comment);
       case 'cancelTransition':
@@ -153,9 +154,7 @@ class BoardSession {
       case 'openBacklog':
         return this.deps.openBacklog(this.board.id);
       case 'openInJira':
-        void vscode.env.openExternal(
-          vscode.Uri.parse(`https://${readSettings().site}/browse/${message.key}`),
-        );
+        void vscode.env.openExternal(vscode.Uri.parse(browseUrl(readSettings().site, message.key)));
     }
   }
 
@@ -279,14 +278,14 @@ class BoardSession {
     this.host.post({ type: 'moveResult', key, ok: false, message });
   }
 
-  private async moveCard(key: string, columnIndex: number): Promise<void> {
+  private async moveCard(key: string, columnIndex: number, transitionId?: string): Promise<void> {
     const config = this.config;
     const issue = this.cache.get(key);
     const column = config?.columns[columnIndex];
     if (!config || !issue || !column) return this.fail(key, `${key} is not on this board.`);
     try {
       const transitions = await this.deps.service.guard('transitions', () => this.api.transitions(key));
-      const choice = pickTransition(column, issue.status, transitions);
+      const choice = chooseMove(column, issue.status, transitions, transitionId);
       if (choice.kind === 'same') {
         this.host.post({ type: 'moveResult', key, ok: true, issue });
         return;

@@ -1,6 +1,8 @@
-import { TwgError } from './errors';
+import { isMissingIssueError } from './errors';
 import { allOf, stripOrderBy } from './jql';
+import { isRaw, list, num, type Raw, str } from './json';
 import { toHistory, toIssueDetail, toIssues, toSprint, toTransitions, toUser } from './raw';
+import { type WithTempFile, withTempFile } from './tempFile';
 import type { TwgClient } from './twgClient';
 import type {
   BoardColumn,
@@ -16,18 +18,11 @@ import type {
   Transition,
 } from './types';
 
-type Raw = Record<string, unknown>;
-
-const isRaw = (value: unknown): value is Raw =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
-const num = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined);
-
 export const DEFAULT_POINTS_FIELD = 'customfield_10034';
 const SPRINT_FIELD = 'customfield_10020';
 const PAGE_SIZE = 100;
 const MAX_HISTORY_PAGES = 10;
+const INLINE_COMMENT_LIMIT = 4000;
 
 export interface IssuePatch {
   summary?: string;
@@ -55,11 +50,17 @@ export function listFields(pointsField: string): string {
   ].join(',');
 }
 
-export function updateArgs(key: string, patch: IssuePatch, pointsField = DEFAULT_POINTS_FIELD): string[] {
+/** `descriptionFile` is the path of a file holding the markdown description, which is sent by path rather than as an argument. */
+export function updateArgs(
+  key: string,
+  patch: IssuePatch,
+  pointsField = DEFAULT_POINTS_FIELD,
+  descriptionFile?: string,
+): string[] {
   const args = ['jira', 'workitem', 'update', '--id', key];
   if (patch.summary !== undefined) args.push('--summary', patch.summary);
-  if (patch.descriptionMarkdown !== undefined)
-    args.push('--description', patch.descriptionMarkdown, '--description-format', 'markdown');
+  if (patch.descriptionMarkdown !== undefined && descriptionFile !== undefined)
+    args.push('--description-file', descriptionFile, '--description-format', 'markdown');
   if (patch.assignee !== undefined) args.push('--assignee', patch.assignee);
   if (patch.priority !== undefined) args.push('--priority', patch.priority);
   if (patch.points === null) args.push('--field', `${pointsField}=null`);
@@ -72,7 +73,10 @@ export function updateArgs(key: string, patch: IssuePatch, pointsField = DEFAULT
 export class JiraApi {
   private readonly pointsFields = new Map<number, string>();
 
-  constructor(private readonly client: TwgClient) {}
+  constructor(
+    private readonly client: TwgClient,
+    private readonly tempFile: WithTempFile = withTempFile,
+  ) {}
 
   async currentUser(): Promise<JiraUser> {
     const { data } = await this.client.call<unknown>(['user', 'get']);
@@ -260,7 +264,8 @@ export class JiraApi {
   }
 
   /**
-   * Issues by key. A key that cannot be read is reported as missing rather than failing the rest; it is only
+   * Issues by key. A key is reported as missing, rather than failing the rest, only when Jira says it does not exist
+   * or cannot be seen; any other failure is thrown so a transient error does not read as lost tickets. It is only
    * worked out when the combined query fails, because a query that succeeds simply omits what it cannot see.
    */
   async queryKeys(keys: readonly string[]): Promise<{ issues: Issue[]; missing: string[] }> {
@@ -268,16 +273,18 @@ export class JiraApi {
       const issues = await this.query(`key in (${keys.join(',')})`, { max: keys.length });
       return { issues, missing: [] };
     } catch (error) {
-      if (!(error instanceof TwgError) || error.kind !== 'command') throw error;
+      if (!isMissingIssueError(error)) throw error;
     }
     const issues: Issue[] = [];
     const missing: string[] = [];
     await Promise.all(
       keys.map(async (key) => {
         try {
-          issues.push(...(await this.query(`key = ${key}`, { max: 1 })));
+          const found = await this.query(`key = ${key}`, { max: 1 });
+          if (found.length === 0) missing.push(key);
+          issues.push(...found);
         } catch (error) {
-          if (!(error instanceof TwgError) || error.kind !== 'command') throw error;
+          if (!isMissingIssueError(error)) throw error;
           missing.push(key);
         }
       }),
@@ -366,25 +373,23 @@ export class JiraApi {
   }
 
   async update(key: string, patch: IssuePatch, pointsField = DEFAULT_POINTS_FIELD): Promise<void> {
-    await this.client.call(updateArgs(key, patch, pointsField), { writeKey: key });
+    if (patch.descriptionMarkdown === undefined) {
+      await this.client.call(updateArgs(key, patch, pointsField), { writeKey: key });
+      return;
+    }
+    await this.tempFile(patch.descriptionMarkdown, (file) =>
+      this.client.call(updateArgs(key, patch, pointsField, file), { writeKey: key }),
+    );
   }
 
   async addComment(key: string, markdown: string): Promise<void> {
-    await this.client.call(
-      [
-        'jira',
-        'workitem',
-        'comment',
-        'create',
-        '--issue-id',
-        key,
-        '--body',
-        markdown,
-        '--body-format',
-        'markdown',
-      ],
-      { writeKey: key },
-    );
+    const create = (body: readonly string[]) =>
+      this.client.call(
+        ['jira', 'workitem', 'comment', 'create', '--issue-id', key, ...body, '--body-format', 'markdown'],
+        { writeKey: key },
+      );
+    if (markdown.length <= INLINE_COMMENT_LIMIT) await create(['--body', markdown]);
+    else await this.tempFile(markdown, (file) => create(['--body-file', file]));
   }
 
   async priorities(): Promise<Priority[]> {

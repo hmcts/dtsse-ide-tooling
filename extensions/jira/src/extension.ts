@@ -110,10 +110,11 @@ export function activate(context: vscode.ExtensionContext): void {
       if (board) backlogs.open(board);
     }),
     vscode.commands.registerCommand('hmctsJira.openTicket', async (arg?: unknown) => {
+      const card = typeof arg === 'string' ? undefined : parseCardContext(arg);
       const key =
         typeof arg === 'string'
           ? arg
-          : (parseCardContext(arg)?.issueKey ??
+          : (card?.issueKey ??
             (await vscode.window.showInputBox({
               title: 'Open Ticket',
               prompt: 'Ticket key, such as HDPI-1234',
@@ -121,7 +122,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 isIssueKey(value.trim().toUpperCase()) ? undefined : 'Enter a key such as HDPI-1234',
             })));
       const normalised = key?.trim().toUpperCase();
-      if (normalised && isIssueKey(normalised)) openTicket(normalised);
+      if (normalised && isIssueKey(normalised)) openTicket(normalised, card?.boardId);
     }),
     vscode.commands.registerCommand('hmctsJira.openInJira', (arg?: unknown) => {
       const url = urlOf(arg);

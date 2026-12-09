@@ -261,13 +261,18 @@ function card(issue: Issue): HTMLElement {
   return node;
 }
 
-function drop(key: string, column: number): void {
+function drop(key: string, column: number, transitionId?: string): void {
   const issue = issues.get(key);
-  if (!issue || !config || columnFor(issue) === column || syncing.has(key)) return;
+  if (!issue || !config || syncing.has(key)) return;
+  if (transitionId === undefined && columnFor(issue) === column) return;
   moves.begin(key, column);
   syncing.add(key);
   render();
-  send({ type: 'moveCard', key, column });
+  send(
+    transitionId === undefined
+      ? { type: 'moveCard', key, column }
+      : { type: 'moveCard', key, column, transitionId },
+  );
 }
 
 function settle(key: string, ok: boolean, issue: Issue | undefined, message: string | undefined): void {
@@ -348,7 +353,7 @@ window.addEventListener('message', (event: MessageEvent<HostToBoard>) => {
     case 'issues':
       return onIssues(message.issues, message.removed);
     case 'dropCard':
-      return drop(message.key, message.column);
+      return drop(message.key, message.column, message.transitionId);
     case 'transitionForm':
       return onTransitionForm(message.request);
     case 'moveResult':

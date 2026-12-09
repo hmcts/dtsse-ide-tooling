@@ -15,6 +15,15 @@ export function isAuthError(error: unknown): boolean {
   return error instanceof TwgError && error.kind === 'auth';
 }
 
+/** Jira saying the issue does not exist or cannot be seen, as opposed to a transient or unrelated failure. */
+export function isMissingIssueError(error: unknown): boolean {
+  if (!(error instanceof TwgError) || error.kind !== 'command') return false;
+  return (
+    error.details.statusCode === 404 ||
+    /does not exist|do not have permission|no permission/i.test(error.message)
+  );
+}
+
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

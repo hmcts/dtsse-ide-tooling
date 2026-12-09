@@ -1,6 +1,6 @@
 # Publishing
 
-Three extensions are published from this repository, each by its own release workflow run:
+Four extensions are published from this repository, each by its own release workflow run:
 
 | Extension | Id | Directory | Release tag | Release asset |
 |---|---|---|---|---|

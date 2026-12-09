@@ -191,6 +191,36 @@ describe('adfToMarkdown', () => {
     expect(md).toBe('### Head\n\nplain \\*star\\* **b** _i_ `c*` ~~s~~ [l](https://example.test) x');
   });
 
+  it('escapes text that would otherwise start a block', () => {
+    const plain = (text: string) => adfToMarkdown(doc(p(t(text))));
+    expect(plain('1. one')).toBe('1\\. one');
+    expect(plain('2) two')).toBe('2\\) two');
+    expect(plain('# heading')).toBe('\\# heading');
+    expect(plain('###### six')).toBe('\\###### six');
+    expect(plain('- dash')).toBe('\\- dash');
+    expect(plain('+ plus')).toBe('\\+ plus');
+    expect(plain('* star')).toBe('\\* star');
+    expect(plain('> quote')).toBe('\\> quote');
+    expect(plain('```js')).toBe('\\`\\`\\`js');
+    expect(plain('---')).toBe('\\---');
+    expect(plain('***')).toBe('\\*\\*\\*');
+    expect(plain('___')).toBe('\\_\\_\\_');
+    expect(plain('| a | b |')).toBe('\\| a | b |');
+  });
+
+  it('leaves text alone when the marker is not at the start of a line', () => {
+    const plain = (text: string) => adfToMarkdown(doc(p(t(text))));
+    expect(plain('see 1. one')).toBe('see 1. one');
+    expect(plain('#tag')).toBe('#tag');
+    expect(plain('-5 degrees')).toBe('-5 degrees');
+    expect(plain('2024. a year')).toBe('2024\\. a year');
+  });
+
+  it('escapes the first text after a line break too', () => {
+    const md = adfToMarkdown(doc(p(t('a'), { type: 'hardBreak' }, t('1. b'))));
+    expect(md).toBe('a  \n1\\. b');
+  });
+
   it('renders lists with nesting, task items, quotes, rules, breaks and code', () => {
     const md = adfToMarkdown(
       doc(
@@ -357,6 +387,8 @@ describe('adfIsMarkdownSafe', () => {
       { type: 'table', content: [row(cell('tableCell', p(t('a')), p(t('b'))))] },
       { type: 'table', content: [row(cell('tableCell', { type: 'bulletList', content: [] }))] },
       { type: 'somethingNew' },
+      { type: 'table', content: [row(cell('tableCell', p(t('a'), { type: 'hardBreak' }, t('b'))))] },
+      { type: 'table', content: [row(cell('tableCell', p(t('a\nb'))))] },
     ];
     for (const content of unsafe) expect(adfIsMarkdownSafe(doc(content))).toBe(false);
     expect(adfIsMarkdownSafe('plain text')).toBe(false);

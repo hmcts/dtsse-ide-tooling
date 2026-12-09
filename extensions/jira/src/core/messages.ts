@@ -40,7 +40,7 @@ export type HostToBoard =
   | { type: 'error'; message: string }
   | { type: 'init'; view: BoardView }
   | { type: 'issues'; issues: Issue[]; removed: string[] }
-  | { type: 'dropCard'; key: string; column: number }
+  | { type: 'dropCard'; key: string; column: number; transitionId?: string }
   | { type: 'transitionForm'; request: TransitionRequest }
   | { type: 'moveResult'; key: string; ok: boolean; issue?: Issue; message?: string }
   | { type: 'toast'; level: ToastLevel; message: string };
@@ -50,7 +50,7 @@ export type BoardToHost =
   | { type: 'refresh' }
   | { type: 'selectSprint'; sprintId: number }
   | { type: 'setFilters'; ids: number[] }
-  | { type: 'moveCard'; key: string; column: number }
+  | { type: 'moveCard'; key: string; column: number; transitionId?: string }
   | { type: 'submitTransition'; key: string; transitionId: string; values: FormValues; comment: string }
   | { type: 'cancelTransition'; key: string }
   | { type: 'openTicket'; key: string }
@@ -71,6 +71,7 @@ export type HostToTicket =
   | { type: 'error'; message: string }
   | { type: 'init'; view: TicketView }
   | { type: 'history'; entries: HistoryEntry[] }
+  | { type: 'historyError'; message: string }
   | { type: 'users'; seq: number; users: JiraUser[] }
   | { type: 'transitionForm'; request: TransitionRequest }
   | { type: 'saving'; on: boolean }
@@ -180,8 +181,10 @@ export function parseBoardMessage(raw: unknown): BoardToHost | undefined {
         ? { type: 'setFilters', ids: raw.ids as number[] }
         : undefined;
     case 'moveCard':
-      return isIssueKey(raw.key) && isIndex(raw.column)
-        ? { type: 'moveCard', key: raw.key, column: raw.column }
+      if (!isIssueKey(raw.key) || !isIndex(raw.column)) return undefined;
+      if (raw.transitionId === undefined) return { type: 'moveCard', key: raw.key, column: raw.column };
+      return isTransitionId(raw.transitionId)
+        ? { type: 'moveCard', key: raw.key, column: raw.column, transitionId: raw.transitionId }
         : undefined;
     case 'submitTransition':
       return isIssueKey(raw.key) &&

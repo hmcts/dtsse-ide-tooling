@@ -23,6 +23,7 @@ let view: TicketView | undefined;
 let notice: { text: string; error: boolean } | undefined = { text: 'Loading the ticket', error: false };
 let tab: Tab = 'comments';
 let history: HistoryEntry[] | undefined;
+let historyError: string | undefined;
 let editingDescription = false;
 let editingSummary = false;
 let saving = false;
@@ -279,6 +280,15 @@ function commentsPanel(): HTMLElement {
 }
 
 function historyPanel(): HTMLElement {
+  if (historyError !== undefined) {
+    const retry = el('button', { type: 'button', class: 'link' }, 'Retry');
+    retry.addEventListener('click', () => {
+      historyError = undefined;
+      send({ type: 'loadHistory' });
+      render();
+    });
+    return el('div', { class: 'error' }, `Could not load the history: ${historyError} `, retry);
+  }
   if (!history) return el('div', { class: 'muted' }, 'Loading the history');
   if (history.length === 0) return el('div', { class: 'muted' }, 'No changes recorded');
   return el(
@@ -452,11 +462,16 @@ window.addEventListener('message', (event: MessageEvent<HostToTicket>) => {
       notice = undefined;
       saving = false;
       history = undefined;
+      historyError = undefined;
       users = [];
       if (tab === 'history') send({ type: 'loadHistory' });
       return render();
     case 'history':
       history = message.entries;
+      historyError = undefined;
+      return render();
+    case 'historyError':
+      historyError = message.message;
       return render();
     case 'users':
       if (message.seq === userSeq) {
