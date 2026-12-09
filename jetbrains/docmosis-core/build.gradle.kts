@@ -1,0 +1,33 @@
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+}
+
+kotlin {
+    jvmToolchain(21)
+    compilerOptions {
+        // The IDE ships its own Kotlin runtime, so stay at the oldest supported IDE's level.
+        languageVersion = KotlinVersion.KOTLIN_2_3
+        freeCompilerArgs.addAll("-Xsuppress-version-warnings", "-jvm-default=no-compatibility")
+        apiVersion = KotlinVersion.KOTLIN_2_2
+    }
+}
+
+dependencies {
+    compileOnly(kotlin("stdlib"))
+    implementation(libs.kotlinx.serialization.json) { exclude(group = "org.jetbrains.kotlin") }
+
+    testImplementation(kotlin("stdlib"))
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+tasks.jar {
+    archiveBaseName = "hmcts-docmosis-core"
+}

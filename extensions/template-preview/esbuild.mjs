@@ -7,8 +7,19 @@ import { cliConfig } from './esbuild.cli.mjs';
 const require = createRequire(import.meta.url);
 const pdfjsDir = dirname(require.resolve('pdfjs-dist/package.json'));
 const watch = process.argv.includes('--watch');
+// `--webview --outdir=<dir>` builds only the webview, its stylesheet and the pdf.js worker into <dir>, for hosts other than VS Code.
+// Those embed older Chromium builds than VS Code's Electron, so they get pdf.js's legacy build, which polyfills newer JavaScript.
+const webviewDir = process.argv.includes('--webview') ? process.argv.find((arg) => arg.startsWith('--outdir='))?.slice('--outdir='.length) : undefined;
 
 const common = { bundle: true, sourcemap: true, logLevel: 'info' };
+const webviewConfig = {
+  ...common,
+  entryPoints: ['src/webview/main.ts'],
+  outfile: 'dist/webview.js',
+  platform: 'browser',
+  format: 'iife',
+  target: 'es2022',
+};
 const configs = [
   {
     ...common,
@@ -22,14 +33,7 @@ const configs = [
     logOverride: { 'empty-import-meta': 'silent' },
   },
   cliConfig('dist/cli/docmosis-cli.mjs'),
-  {
-    ...common,
-    entryPoints: ['src/webview/main.ts'],
-    outfile: 'dist/webview.js',
-    platform: 'browser',
-    format: 'iife',
-    target: 'es2022',
-  },
+  webviewConfig,
   {
     ...common,
     entryPoints: ['test/integration/index.ts'],
@@ -40,6 +44,15 @@ const configs = [
     external: ['vscode'],
   },
 ];
+
+if (webviewDir) {
+  await mkdir(webviewDir, { recursive: true });
+  const legacy = join(pdfjsDir, 'legacy/build');
+  await esbuild.build({ ...webviewConfig, sourcemap: false, outfile: join(webviewDir, 'webview.js'), alias: { 'pdfjs-dist': join(legacy, 'pdf.mjs') } });
+  await copyFile(join(legacy, 'pdf.worker.min.mjs'), join(webviewDir, 'pdf.worker.min.mjs'));
+  await copyFile('media/webview.css', join(webviewDir, 'webview.css'));
+  process.exit(0);
+}
 
 await mkdir('dist', { recursive: true });
 await copyFile(join(pdfjsDir, 'build/pdf.worker.min.mjs'), 'dist/pdf.worker.min.mjs');

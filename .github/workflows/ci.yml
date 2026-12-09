@@ -96,10 +96,20 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew build verifyPluginStructure buildPlugin --max-workers=4
       - uses: actions/upload-artifact@v7
         with:
           name: hmcts-builds-jetbrains
           path: jetbrains/plugins/builds/build/distributions/*.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hmcts-template-preview-jetbrains
+          path: jetbrains/plugins/template-preview/build/distributions/*.zip
           if-no-files-found: error
