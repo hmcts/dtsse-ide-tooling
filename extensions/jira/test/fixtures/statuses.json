@@ -1,0 +1,59 @@
+{
+  "apiVersion": "v2",
+  "command": "jira.workitem.statuses.query",
+  "request": {
+    "site": "hmcts.atlassian.net",
+    "ids": ["10197", "10004", "6"]
+  },
+  "data": [
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/status/10197",
+      "description": "(Migrated on 11 Sep 2026 11:57 UTC)",
+      "name": "Ready for Progress",
+      "untranslatedName": "Ready for Progress",
+      "id": "10197",
+      "statusCategory": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/statuscategory/2",
+        "id": 2,
+        "key": "new",
+        "colorName": "blue-gray",
+        "name": "To Do"
+      }
+    },
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/status/10004",
+      "description": "(Migrated on 11 Sep 2026 10:12 UTC)",
+      "name": "New",
+      "untranslatedName": "New",
+      "id": "10004",
+      "statusCategory": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/statuscategory/2",
+        "id": 2,
+        "key": "new",
+        "colorName": "blue-gray",
+        "name": "To Do"
+      }
+    },
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/status/6",
+      "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+      "name": "Closed",
+      "untranslatedName": "Closed",
+      "id": "6",
+      "statusCategory": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/statuscategory/3",
+        "id": 3,
+        "key": "done",
+        "colorName": "green",
+        "name": "Done"
+      }
+    }
+  ],
+  "meta": {
+    "resourceClass": "entity",
+    "sourceMode": "native",
+    "resourceType": "jira.status",
+    "backend": "rest-v3",
+    "apiVersion": "rest-v3"
+  }
+}

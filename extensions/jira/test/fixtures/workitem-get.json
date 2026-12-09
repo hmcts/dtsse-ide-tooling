@@ -1,0 +1,882 @@
+{
+  "apiVersion": "v2",
+  "command": "jira.workitem.get",
+  "request": {
+    "issueIdOrKey": "HDPI-10444",
+    "site": "hmcts.atlassian.net",
+    "fields": [
+      "summary",
+      "description",
+      "status",
+      "assignee",
+      "priority",
+      "issuetype",
+      "labels",
+      "parent",
+      "customfield_10034",
+      "customfield_10020",
+      "issuelinks",
+      "updated",
+      "reporter",
+      "comment",
+      "subtasks"
+    ],
+    "comments": true
+  },
+  "data": [
+    {
+      "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+      "id": "965999",
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/965999",
+      "key": "HDPI-10444",
+      "summary": "Work item summary 1",
+      "issuetype": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issuetype/10003",
+        "id": "10003",
+        "description": "A small piece of work that's part of a larger task.",
+        "name": "Sub-task",
+        "subtask": true,
+        "avatarId": 10316,
+        "hierarchyLevel": -1
+      },
+      "parent": {
+        "id": "964222",
+        "key": "HDPI-10388",
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/964222",
+        "fields": {
+          "summary": "Work item summary 2",
+          "status": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/status/6",
+            "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+            "name": "Closed",
+            "id": "6",
+            "statusCategory": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/statuscategory/3",
+              "id": 3,
+              "key": "done",
+              "colorName": "green",
+              "name": "Done"
+            }
+          },
+          "priority": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10002",
+            "name": "3-Medium",
+            "id": "10002"
+          },
+          "issuetype": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issuetype/10001",
+            "id": "10001",
+            "description": "Created by Jira Agile - do not edit or delete. Issue type for a user story.",
+            "name": "Story",
+            "subtask": false,
+            "avatarId": 10315,
+            "hierarchyLevel": 0
+          }
+        }
+      },
+      "subtasks": [],
+      "customfield_10020": [
+        {
+          "id": 22840,
+          "name": "DTS Sprint 0 (end of 2026)",
+          "state": "active",
+          "boardId": 1771,
+          "goal": "Complete as many open CI tickets as possible",
+          "startDate": "2026-12-07T15:48:24.395Z",
+          "endDate": "2027-01-03T00:00:00.000Z"
+        }
+      ],
+      "description": null,
+      "reporter": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+        "accountId": "712020:00000000-0000-4000-8000-000000000001",
+        "emailAddress": "user1@example.test",
+        "displayName": "Alex Morgan",
+        "active": true,
+        "timeZone": "Europe/London",
+        "accountType": "atlassian"
+      },
+      "customfield_10034": null,
+      "priority": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10002",
+        "name": "3-Medium",
+        "id": "10002"
+      },
+      "labels": ["Feature-Enhancement", "Incident"],
+      "issuelinks": [],
+      "comment": {
+        "comments": [
+          {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/965999/comment/2229497",
+            "id": "2229497",
+            "author": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+              "accountId": "712020:00000000-0000-4000-8000-000000000001",
+              "emailAddress": "user1@example.test",
+              "displayName": "Alex Morgan",
+              "active": true,
+              "timeZone": "Europe/London",
+              "accountType": "atlassian"
+            },
+            "body": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "type": "inlineCard",
+                      "attrs": {
+                        "url": "https://github.com/hmcts/pcs-frontend/pull/2470",
+                        "localId": "b3f7b25eb8cf"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    }
+                  ],
+                  "attrs": {
+                    "localId": "98240819996f"
+                  }
+                }
+              ]
+            },
+            "updateAuthor": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+              "accountId": "712020:00000000-0000-4000-8000-000000000001",
+              "emailAddress": "user1@example.test",
+              "displayName": "Alex Morgan",
+              "active": true,
+              "timeZone": "Europe/London",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-07T15:29:23.475+0000",
+            "updated": "2026-12-07T15:29:33.160+0000",
+            "jsdPublic": true
+          },
+          {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/965999/comment/2229565",
+            "id": "2229565",
+            "author": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+              "accountId": "712020:00000000-0000-4000-8000-000000000001",
+              "emailAddress": "user1@example.test",
+              "displayName": "Alex Morgan",
+              "active": true,
+              "timeZone": "Europe/London",
+              "accountType": "atlassian"
+            },
+            "body": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    }
+                  ],
+                  "attrs": {
+                    "localId": "3dad28ac5083"
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    },
+                    {
+                      "type": "hardBreak"
+                    }
+                  ],
+                  "attrs": {
+                    "localId": "43e67909a8bb"
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet.",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ],
+                  "attrs": {
+                    "localId": "d9f23a83c393"
+                  }
+                },
+                {
+                  "type": "mediaSingle",
+                  "attrs": {
+                    "width": 796,
+                    "widthType": "pixel",
+                    "localId": "6ac6aef8f164",
+                    "layout": "align-start"
+                  },
+                  "content": [
+                    {
+                      "type": "media",
+                      "attrs": {
+                        "type": "file",
+                        "id": "7e19618c-fcc0-4aef-839f-6c741a0d2ac0",
+                        "alt": "HDPI-10388_regression results latest.png",
+                        "collection": "",
+                        "localId": "3cb02d92aad3",
+                        "height": 1041,
+                        "width": 1605
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "mention",
+                      "attrs": {
+                        "id": "712020:00000000-0000-4000-8000-000000000002",
+                        "text": "Lorem ipsum dolor sit amet.",
+                        "accessLevel": "",
+                        "localId": "55aad2ea-c90a-43df-94d7-8f62703bfa79"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    }
+                  ],
+                  "attrs": {
+                    "localId": "b313e9058a21"
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    },
+                    {
+                      "type": "mention",
+                      "attrs": {
+                        "id": "712020:00000000-0000-4000-8000-000000000003",
+                        "text": "Lorem ipsum dolor sit amet.",
+                        "accessLevel": "",
+                        "localId": "74742aab-efb0-48bc-9521-8113889a9e5d"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    },
+                    {
+                      "type": "mention",
+                      "attrs": {
+                        "id": "712020:00000000-0000-4000-8000-000000000004",
+                        "text": "Lorem ipsum dolor sit amet.",
+                        "accessLevel": "",
+                        "localId": "845b5873-8ca1-4ad1-8572-0ab18fcc5efb"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    }
+                  ],
+                  "attrs": {
+                    "localId": "f93796769ea8"
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    }
+                  ],
+                  "attrs": {
+                    "localId": "ed11d583d135"
+                  }
+                }
+              ]
+            },
+            "updateAuthor": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+              "accountId": "712020:00000000-0000-4000-8000-000000000001",
+              "emailAddress": "user1@example.test",
+              "displayName": "Alex Morgan",
+              "active": true,
+              "timeZone": "Europe/London",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-07T16:05:04.647+0000",
+            "updated": "2026-12-07T16:46:24.355+0000",
+            "jsdPublic": true
+          },
+          {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/965999/comment/2230024",
+            "id": "2230024",
+            "author": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000002",
+              "accountId": "712020:00000000-0000-4000-8000-000000000002",
+              "emailAddress": "user2@example.test",
+              "displayName": "Sam Taylor",
+              "active": true,
+              "timeZone": "Europe/London",
+              "accountType": "atlassian"
+            },
+            "body": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "mention",
+                      "attrs": {
+                        "id": "712020:00000000-0000-4000-8000-000000000001",
+                        "text": "Lorem ipsum dolor sit amet.",
+                        "accessLevel": "",
+                        "localId": "9ba576dd15a9"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    },
+                    {
+                      "type": "emoji",
+                      "attrs": {
+                        "shortName": ":slight_smile:",
+                        "id": "1f642",
+                        "text": "Lorem ipsum dolor sit amet.",
+                        "localId": "38bb5fe65e50"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    }
+                  ],
+                  "attrs": {
+                    "localId": "8e584f83d6de"
+                  }
+                }
+              ]
+            },
+            "updateAuthor": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000002",
+              "accountId": "712020:00000000-0000-4000-8000-000000000002",
+              "emailAddress": "user2@example.test",
+              "displayName": "Sam Taylor",
+              "active": true,
+              "timeZone": "Europe/London",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-08T09:54:10.976+0000",
+            "updated": "2026-12-08T09:54:10.976+0000",
+            "jsdPublic": true
+          },
+          {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/965999/comment/2230119",
+            "id": "2230119",
+            "author": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+              "accountId": "712020:00000000-0000-4000-8000-000000000001",
+              "emailAddress": "user1@example.test",
+              "displayName": "Alex Morgan",
+              "active": true,
+              "timeZone": "Europe/London",
+              "accountType": "atlassian"
+            },
+            "body": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    }
+                  ],
+                  "attrs": {
+                    "localId": "9f0764ee15dd"
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Lorem ipsum dolor sit amet."
+                    }
+                  ],
+                  "attrs": {
+                    "localId": "5344ef1885f3"
+                  }
+                }
+              ]
+            },
+            "updateAuthor": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+              "accountId": "712020:00000000-0000-4000-8000-000000000001",
+              "emailAddress": "user1@example.test",
+              "displayName": "Alex Morgan",
+              "active": true,
+              "timeZone": "Europe/London",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-08T10:30:54.899+0000",
+            "updated": "2026-12-08T10:30:54.899+0000",
+            "jsdPublic": true
+          }
+        ],
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/965999/comment",
+        "maxResults": 4,
+        "total": 4,
+        "startAt": 0
+      },
+      "assignee": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+        "accountId": "712020:00000000-0000-4000-8000-000000000001",
+        "emailAddress": "user1@example.test",
+        "displayName": "Alex Morgan",
+        "active": true,
+        "timeZone": "Europe/London",
+        "accountType": "atlassian"
+      },
+      "updated": "2026-12-08T10:37:20.838+0000",
+      "status": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/status/6",
+        "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+        "name": "Closed",
+        "id": "6",
+        "statusCategory": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/statuscategory/3",
+          "id": 3,
+          "key": "done",
+          "colorName": "green",
+          "name": "Done"
+        }
+      },
+      "url": "https://hmcts.atlassian.net/browse/HDPI-10444",
+      "comments": [
+        {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/965999/comment/2229497",
+          "id": "2229497",
+          "author": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+            "accountId": "712020:00000000-0000-4000-8000-000000000001",
+            "emailAddress": "user1@example.test",
+            "displayName": "Alex Morgan",
+            "active": true,
+            "timeZone": "Europe/London",
+            "accountType": "atlassian"
+          },
+          "body": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  },
+                  {
+                    "type": "hardBreak"
+                  },
+                  {
+                    "type": "inlineCard",
+                    "attrs": {
+                      "url": "https://github.com/hmcts/pcs-frontend/pull/2470",
+                      "localId": "b3f7b25eb8cf"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  }
+                ],
+                "attrs": {
+                  "localId": "98240819996f"
+                }
+              }
+            ]
+          },
+          "updateAuthor": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+            "accountId": "712020:00000000-0000-4000-8000-000000000001",
+            "emailAddress": "user1@example.test",
+            "displayName": "Alex Morgan",
+            "active": true,
+            "timeZone": "Europe/London",
+            "accountType": "atlassian"
+          },
+          "created": "2026-12-07T15:29:23.475+0000",
+          "updated": "2026-12-07T15:29:33.160+0000",
+          "jsdPublic": true
+        },
+        {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/965999/comment/2229565",
+          "id": "2229565",
+          "author": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+            "accountId": "712020:00000000-0000-4000-8000-000000000001",
+            "emailAddress": "user1@example.test",
+            "displayName": "Alex Morgan",
+            "active": true,
+            "timeZone": "Europe/London",
+            "accountType": "atlassian"
+          },
+          "body": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  }
+                ],
+                "attrs": {
+                  "localId": "3dad28ac5083"
+                }
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  },
+                  {
+                    "type": "hardBreak"
+                  }
+                ],
+                "attrs": {
+                  "localId": "43e67909a8bb"
+                }
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet.",
+                    "marks": [
+                      {
+                        "type": "strong"
+                      }
+                    ]
+                  }
+                ],
+                "attrs": {
+                  "localId": "d9f23a83c393"
+                }
+              },
+              {
+                "type": "mediaSingle",
+                "attrs": {
+                  "width": 796,
+                  "widthType": "pixel",
+                  "localId": "6ac6aef8f164",
+                  "layout": "align-start"
+                },
+                "content": [
+                  {
+                    "type": "media",
+                    "attrs": {
+                      "type": "file",
+                      "id": "7e19618c-fcc0-4aef-839f-6c741a0d2ac0",
+                      "alt": "HDPI-10388_regression results latest.png",
+                      "collection": "",
+                      "localId": "3cb02d92aad3",
+                      "height": 1041,
+                      "width": 1605
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "mention",
+                    "attrs": {
+                      "id": "712020:00000000-0000-4000-8000-000000000002",
+                      "text": "Lorem ipsum dolor sit amet.",
+                      "accessLevel": "",
+                      "localId": "55aad2ea-c90a-43df-94d7-8f62703bfa79"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  }
+                ],
+                "attrs": {
+                  "localId": "b313e9058a21"
+                }
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  },
+                  {
+                    "type": "mention",
+                    "attrs": {
+                      "id": "712020:00000000-0000-4000-8000-000000000003",
+                      "text": "Lorem ipsum dolor sit amet.",
+                      "accessLevel": "",
+                      "localId": "74742aab-efb0-48bc-9521-8113889a9e5d"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  },
+                  {
+                    "type": "mention",
+                    "attrs": {
+                      "id": "712020:00000000-0000-4000-8000-000000000004",
+                      "text": "Lorem ipsum dolor sit amet.",
+                      "accessLevel": "",
+                      "localId": "845b5873-8ca1-4ad1-8572-0ab18fcc5efb"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  }
+                ],
+                "attrs": {
+                  "localId": "f93796769ea8"
+                }
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  }
+                ],
+                "attrs": {
+                  "localId": "ed11d583d135"
+                }
+              }
+            ]
+          },
+          "updateAuthor": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+            "accountId": "712020:00000000-0000-4000-8000-000000000001",
+            "emailAddress": "user1@example.test",
+            "displayName": "Alex Morgan",
+            "active": true,
+            "timeZone": "Europe/London",
+            "accountType": "atlassian"
+          },
+          "created": "2026-12-07T16:05:04.647+0000",
+          "updated": "2026-12-07T16:46:24.355+0000",
+          "jsdPublic": true
+        },
+        {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/965999/comment/2230024",
+          "id": "2230024",
+          "author": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000002",
+            "accountId": "712020:00000000-0000-4000-8000-000000000002",
+            "emailAddress": "user2@example.test",
+            "displayName": "Sam Taylor",
+            "active": true,
+            "timeZone": "Europe/London",
+            "accountType": "atlassian"
+          },
+          "body": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "mention",
+                    "attrs": {
+                      "id": "712020:00000000-0000-4000-8000-000000000001",
+                      "text": "Lorem ipsum dolor sit amet.",
+                      "accessLevel": "",
+                      "localId": "9ba576dd15a9"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  },
+                  {
+                    "type": "emoji",
+                    "attrs": {
+                      "shortName": ":slight_smile:",
+                      "id": "1f642",
+                      "text": "Lorem ipsum dolor sit amet.",
+                      "localId": "38bb5fe65e50"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  }
+                ],
+                "attrs": {
+                  "localId": "8e584f83d6de"
+                }
+              }
+            ]
+          },
+          "updateAuthor": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000002",
+            "accountId": "712020:00000000-0000-4000-8000-000000000002",
+            "emailAddress": "user2@example.test",
+            "displayName": "Sam Taylor",
+            "active": true,
+            "timeZone": "Europe/London",
+            "accountType": "atlassian"
+          },
+          "created": "2026-12-08T09:54:10.976+0000",
+          "updated": "2026-12-08T09:54:10.976+0000",
+          "parentId": 2229565,
+          "jsdPublic": true
+        },
+        {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/965999/comment/2230119",
+          "id": "2230119",
+          "author": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+            "accountId": "712020:00000000-0000-4000-8000-000000000001",
+            "emailAddress": "user1@example.test",
+            "displayName": "Alex Morgan",
+            "active": true,
+            "timeZone": "Europe/London",
+            "accountType": "atlassian"
+          },
+          "body": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  },
+                  {
+                    "type": "hardBreak"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  }
+                ],
+                "attrs": {
+                  "localId": "9f0764ee15dd"
+                }
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Lorem ipsum dolor sit amet."
+                  }
+                ],
+                "attrs": {
+                  "localId": "5344ef1885f3"
+                }
+              }
+            ]
+          },
+          "updateAuthor": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+            "accountId": "712020:00000000-0000-4000-8000-000000000001",
+            "emailAddress": "user1@example.test",
+            "displayName": "Alex Morgan",
+            "active": true,
+            "timeZone": "Europe/London",
+            "accountType": "atlassian"
+          },
+          "created": "2026-12-08T10:30:54.899+0000",
+          "updated": "2026-12-08T10:30:54.899+0000",
+          "jsdPublic": true
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "resourceClass": "entity",
+    "sourceMode": "native",
+    "resourceType": "jira.workitem",
+    "backend": "agg",
+    "meta": {
+      "resourceClass": "entity",
+      "sourceMode": "rest",
+      "apiVersion": "rest-v3",
+      "resourceType": "jira.workitem"
+    },
+    "acquisition": {
+      "requested": 1,
+      "returned": 1,
+      "succeeded": 1,
+      "failed": 0,
+      "omitted": 0,
+      "truncated": 0
+    },
+    "evidence": {
+      "provenance": {
+        "source": "teamwork-graph"
+      },
+      "coverage": {
+        "status": "complete",
+        "covered": ["HDPI-10444"]
+      },
+      "truncation": {
+        "truncated": false
+      }
+    }
+  }
+}

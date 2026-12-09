@@ -1,0 +1,149 @@
+{
+  "apiVersion": "v2",
+  "command": "jira.workitem.changelog.query",
+  "request": {
+    "site": "hmcts.atlassian.net",
+    "issueId": "HDPI-10444",
+    "first": 5
+  },
+  "data": [
+    {
+      "id": "15803569",
+      "author": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+        "accountId": "712020:00000000-0000-4000-8000-000000000001",
+        "emailAddress": "user1@example.test",
+        "displayName": "Alex Morgan",
+        "active": true,
+        "timeZone": "Europe/London",
+        "accountType": "atlassian"
+      },
+      "created": "2026-12-07T13:20:56.002+0000",
+      "items": [
+        {
+          "field": "status",
+          "fieldtype": "jira",
+          "fieldId": "status",
+          "from": "10004",
+          "fromString": "New",
+          "to": "10107",
+          "toString": "In QA"
+        }
+      ]
+    },
+    {
+      "id": "15803570",
+      "author": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+        "accountId": "712020:00000000-0000-4000-8000-000000000001",
+        "emailAddress": "user1@example.test",
+        "displayName": "Alex Morgan",
+        "active": true,
+        "timeZone": "Europe/London",
+        "accountType": "atlassian"
+      },
+      "created": "2026-12-07T13:20:58.877+0000",
+      "items": [
+        {
+          "field": "assignee",
+          "fieldtype": "jira",
+          "fieldId": "assignee",
+          "from": null,
+          "fromString": null,
+          "to": "712020:00000000-0000-4000-8000-000000000001",
+          "toString": "Alex Morgan",
+          "tmpFromAccountId": null,
+          "tmpToAccountId": "712020:00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    {
+      "id": "15803573",
+      "author": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+        "accountId": "712020:00000000-0000-4000-8000-000000000001",
+        "emailAddress": "user1@example.test",
+        "displayName": "Alex Morgan",
+        "active": true,
+        "timeZone": "Europe/London",
+        "accountType": "atlassian"
+      },
+      "created": "2026-12-07T13:21:19.122+0000",
+      "items": [
+        {
+          "field": "labels",
+          "fieldtype": "jira",
+          "fieldId": "labels",
+          "from": null,
+          "fromString": "",
+          "to": null,
+          "toString": "Feature-Enhancement Incident"
+        }
+      ]
+    },
+    {
+      "id": "15803574",
+      "author": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+        "accountId": "712020:00000000-0000-4000-8000-000000000001",
+        "emailAddress": "user1@example.test",
+        "displayName": "Alex Morgan",
+        "active": true,
+        "timeZone": "Europe/London",
+        "accountType": "atlassian"
+      },
+      "created": "2026-12-07T13:21:23.948+0000",
+      "items": [
+        {
+          "field": "Component",
+          "fieldtype": "jira",
+          "fieldId": "components",
+          "from": null,
+          "fromString": null,
+          "to": "10937",
+          "toString": "Continuous Improvement"
+        }
+      ]
+    },
+    {
+      "id": "15805436",
+      "author": {
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+        "accountId": "712020:00000000-0000-4000-8000-000000000001",
+        "emailAddress": "user1@example.test",
+        "displayName": "Alex Morgan",
+        "active": true,
+        "timeZone": "Europe/London",
+        "accountType": "atlassian"
+      },
+      "created": "2026-12-07T15:28:56.825+0000",
+      "items": [
+        {
+          "field": "status",
+          "fieldtype": "jira",
+          "fieldId": "status",
+          "from": "10107",
+          "fromString": "In QA",
+          "to": "10286",
+          "toString": "Peer Review"
+        }
+      ]
+    }
+  ],
+  "pageInfo": {
+    "hasNextPage": true,
+    "nextCursor": "5"
+  },
+  "meta": {
+    "resourceClass": "entity",
+    "sourceMode": "native",
+    "resourceType": "jira.changelog",
+    "backend": "rest-v3",
+    "apiVersion": "rest-v3",
+    "pagination": {
+      "startAt": 0,
+      "maxResults": 5,
+      "total": 18
+    }
+  }
+}

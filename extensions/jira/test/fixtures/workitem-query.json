@@ -1,0 +1,378 @@
+{
+  "apiVersion": "v2",
+  "command": "jira.workitem.query",
+  "request": {
+    "jql": "project = HDPI AND sprint in openSprints()",
+    "site": "hmcts.atlassian.net",
+    "maxResults": 6,
+    "fields": [
+      "summary",
+      "status",
+      "assignee",
+      "priority",
+      "issuetype",
+      "updated",
+      "parent",
+      "customfield_10034",
+      "labels",
+      "customfield_10020"
+    ]
+  },
+  "data": {
+    "issues": [
+      {
+        "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+        "id": "965999",
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/965999",
+        "key": "HDPI-10444",
+        "summary": "Work item summary 1",
+        "issuetype": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issuetype/10003",
+          "id": "10003",
+          "description": "A small piece of work that's part of a larger task.",
+          "name": "Sub-task",
+          "subtask": true,
+          "avatarId": 10316,
+          "hierarchyLevel": -1
+        },
+        "parent": {
+          "id": "964222",
+          "key": "HDPI-10388",
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/964222",
+          "fields": {
+            "summary": "Work item summary 2",
+            "status": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/status/6",
+              "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+              "name": "Closed",
+              "id": "6",
+              "statusCategory": {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Done"
+              }
+            },
+            "priority": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10002",
+              "name": "3-Medium",
+              "id": "10002"
+            },
+            "issuetype": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issuetype/10001",
+              "id": "10001",
+              "description": "Created by Jira Agile - do not edit or delete. Issue type for a user story.",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            }
+          }
+        },
+        "customfield_10020": [
+          {
+            "id": 22840,
+            "name": "DTS Sprint 0 (end of 2026)",
+            "state": "active",
+            "boardId": 1771,
+            "goal": "Complete as many open CI tickets as possible",
+            "startDate": "2026-12-07T15:48:24.395Z",
+            "endDate": "2027-01-03T00:00:00.000Z"
+          }
+        ],
+        "assignee": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+          "accountId": "712020:00000000-0000-4000-8000-000000000001",
+          "emailAddress": "user1@example.test",
+          "displayName": "Alex Morgan",
+          "active": true,
+          "timeZone": "Europe/London",
+          "accountType": "atlassian"
+        },
+        "priority": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10002",
+          "name": "3-Medium",
+          "id": "10002"
+        },
+        "customfield_10034": null,
+        "updated": "2026-12-08T10:37:20.838+0000",
+        "status": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/status/6",
+          "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+          "name": "Closed",
+          "id": "6",
+          "statusCategory": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/statuscategory/3",
+            "id": 3,
+            "key": "done",
+            "colorName": "green",
+            "name": "Done"
+          }
+        },
+        "labels": ["Feature-Enhancement", "Incident"],
+        "url": "https://hmcts.atlassian.net/browse/HDPI-10444"
+      },
+      {
+        "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+        "id": "965151",
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/965151",
+        "key": "HDPI-10406",
+        "summary": "Work item summary 3",
+        "issuetype": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issuetype/10003",
+          "id": "10003",
+          "description": "A small piece of work that's part of a larger task.",
+          "name": "Sub-task",
+          "subtask": true,
+          "avatarId": 10316,
+          "hierarchyLevel": -1
+        },
+        "parent": {
+          "id": "950327",
+          "key": "HDPI-9763",
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/950327",
+          "fields": {
+            "summary": "Work item summary 4",
+            "status": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/status/10135",
+              "description": "This status is managed internally by JIRA Software (Migrated on 11 Sep 2026 11:57 UTC)",
+              "name": "In Dev",
+              "id": "10135",
+              "statusCategory": {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/statuscategory/4",
+                "id": 4,
+                "key": "indeterminate",
+                "colorName": "yellow",
+                "name": "In Progress"
+              }
+            },
+            "priority": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10002",
+              "name": "3-Medium",
+              "id": "10002"
+            },
+            "issuetype": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issuetype/10001",
+              "id": "10001",
+              "description": "Created by Jira Agile - do not edit or delete. Issue type for a user story.",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            }
+          }
+        },
+        "customfield_10020": [
+          {
+            "id": 22840,
+            "name": "DTS Sprint 0 (end of 2026)",
+            "state": "active",
+            "boardId": 1771,
+            "goal": "Complete as many open CI tickets as possible",
+            "startDate": "2026-12-07T15:48:24.395Z",
+            "endDate": "2027-01-03T00:00:00.000Z"
+          }
+        ],
+        "assignee": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000001",
+          "accountId": "712020:00000000-0000-4000-8000-000000000001",
+          "emailAddress": "user1@example.test",
+          "displayName": "Alex Morgan",
+          "active": true,
+          "timeZone": "Europe/London",
+          "accountType": "atlassian"
+        },
+        "priority": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10002",
+          "name": "3-Medium",
+          "id": "10002"
+        },
+        "customfield_10034": null,
+        "updated": "2026-12-04T10:30:01.845+0000",
+        "status": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/status/6",
+          "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+          "name": "Closed",
+          "id": "6",
+          "statusCategory": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/statuscategory/3",
+            "id": 3,
+            "key": "done",
+            "colorName": "green",
+            "name": "Done"
+          }
+        },
+        "labels": [],
+        "url": "https://hmcts.atlassian.net/browse/HDPI-10406"
+      },
+      {
+        "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+        "id": "964608",
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/964608",
+        "key": "HDPI-10394",
+        "summary": "Work item summary 5",
+        "issuetype": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issuetype/10003",
+          "id": "10003",
+          "description": "A small piece of work that's part of a larger task.",
+          "name": "Sub-task",
+          "subtask": true,
+          "avatarId": 10316,
+          "hierarchyLevel": -1
+        },
+        "parent": {
+          "id": "950324",
+          "key": "HDPI-9762",
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/950324",
+          "fields": {
+            "summary": "Work item summary 6",
+            "status": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/status/10123",
+              "description": "This status is managed internally by JIRA Software (Migrated on 11 Sep 2026 11:57 UTC)",
+              "name": "Ready to Deploy",
+              "id": "10123",
+              "statusCategory": {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/statuscategory/4",
+                "id": 4,
+                "key": "indeterminate",
+                "colorName": "yellow",
+                "name": "In Progress"
+              }
+            },
+            "priority": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10002",
+              "name": "3-Medium",
+              "id": "10002"
+            },
+            "issuetype": {
+              "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issuetype/10001",
+              "id": "10001",
+              "description": "Created by Jira Agile - do not edit or delete. Issue type for a user story.",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            }
+          }
+        },
+        "customfield_10020": [
+          {
+            "id": 22840,
+            "name": "DTS Sprint 0 (end of 2026)",
+            "state": "active",
+            "boardId": 1771,
+            "goal": "Complete as many open CI tickets as possible",
+            "startDate": "2026-12-07T15:48:24.395Z",
+            "endDate": "2027-01-03T00:00:00.000Z"
+          }
+        ],
+        "assignee": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000002",
+          "accountId": "712020:00000000-0000-4000-8000-000000000002",
+          "emailAddress": "user2@example.test",
+          "displayName": "Sam Taylor",
+          "active": true,
+          "timeZone": "Europe/London",
+          "accountType": "atlassian"
+        },
+        "priority": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10002",
+          "name": "3-Medium",
+          "id": "10002"
+        },
+        "customfield_10034": null,
+        "updated": "2026-12-03T13:45:56.048+0000",
+        "status": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/status/10107",
+          "description": "This status is managed internally by JIRA Software (Migrated on 11 Sep 2026 11:57 UTC)",
+          "name": "In QA",
+          "id": "10107",
+          "statusCategory": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/statuscategory/4",
+            "id": 4,
+            "key": "indeterminate",
+            "colorName": "yellow",
+            "name": "In Progress"
+          }
+        },
+        "labels": [],
+        "url": "https://hmcts.atlassian.net/browse/HDPI-10394"
+      },
+      {
+        "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+        "id": "964222",
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issue/964222",
+        "key": "HDPI-10388",
+        "summary": "Work item summary 7",
+        "issuetype": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/issuetype/10001",
+          "id": "10001",
+          "description": "Created by Jira Agile - do not edit or delete. Issue type for a user story.",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10315,
+          "hierarchyLevel": 0
+        },
+        "customfield_10020": [
+          {
+            "id": 22840,
+            "name": "DTS Sprint 0 (end of 2026)",
+            "state": "active",
+            "boardId": 1771,
+            "goal": "Complete as many open CI tickets as possible",
+            "startDate": "2026-12-07T15:48:24.395Z",
+            "endDate": "2027-01-03T00:00:00.000Z"
+          }
+        ],
+        "assignee": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/user?accountId=712020%3A00000000-0000-4000-8000-000000000003",
+          "accountId": "712020:00000000-0000-4000-8000-000000000003",
+          "emailAddress": "user3@example.test",
+          "displayName": "Jo Bennett",
+          "active": true,
+          "timeZone": "Europe/London",
+          "accountType": "atlassian"
+        },
+        "customfield_10034": null,
+        "priority": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10002",
+          "name": "3-Medium",
+          "id": "10002"
+        },
+        "updated": "2026-12-08T11:21:32.707+0000",
+        "status": {
+          "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/status/6",
+          "description": "The work item is considered finished, the resolution is correct. Work items which are closed can be reopened.",
+          "name": "Closed",
+          "id": "6",
+          "statusCategory": {
+            "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/statuscategory/3",
+            "id": 3,
+            "key": "done",
+            "colorName": "green",
+            "name": "Done"
+          }
+        },
+        "labels": ["Feature-Enhancement", "Incident"],
+        "url": "https://hmcts.atlassian.net/browse/HDPI-10388"
+      }
+    ]
+  },
+  "pageInfo": {
+    "hasNextPage": true,
+    "nextCursor": "Ch0jU3RyaW5nJlNFUlFTUT09JUludCZNVEF4TnpJPRAGGMXtudSlNCIqcHJvamVjdCA9IEhEUEkgQU5EIHNwcmludCBpbiBvcGVuU3ByaW50cygpKgJbXQ=="
+  },
+  "meta": {
+    "resourceClass": "entity",
+    "sourceMode": "native",
+    "resourceType": "jira.workitem",
+    "backend": "agg",
+    "meta": {
+      "resourceClass": "entity",
+      "sourceMode": "rest",
+      "apiVersion": "rest-v3",
+      "resourceType": "jira.workitem"
+    }
+  }
+}

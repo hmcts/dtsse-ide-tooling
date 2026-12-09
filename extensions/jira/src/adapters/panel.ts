@@ -1,0 +1,71 @@
+import * as vscode from 'vscode';
+import { errorText } from '../core/errors';
+import { webviewHtml } from './webviewHtml';
+
+export interface PanelSpec<In, Out> {
+  viewType: string;
+  title: string;
+  script: string;
+  parse: (raw: unknown) => In | undefined;
+  /** Receives every message that passed validation. */
+  onMessage: (message: In) => void | Promise<void>;
+}
+
+/** A webview panel that hands the host only messages that passed validation. */
+export class WebviewHost<In, Out> implements vscode.Disposable {
+  readonly panel: vscode.WebviewPanel;
+  private readonly disposables: vscode.Disposable[] = [];
+
+  constructor(
+    context: vscode.ExtensionContext,
+    private readonly output: vscode.OutputChannel,
+    private readonly spec: PanelSpec<In, Out>,
+    column: vscode.ViewColumn = vscode.ViewColumn.Active,
+  ) {
+    const dist = vscode.Uri.joinPath(context.extensionUri, 'dist');
+    this.panel = vscode.window.createWebviewPanel(spec.viewType, spec.title, column, {
+      enableScripts: true,
+      retainContextWhenHidden: true,
+      localResourceRoots: [dist],
+    });
+    this.panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'media', 'jira.svg');
+    this.panel.webview.html = webviewHtml(this.panel.webview, dist, spec.title, spec.script);
+    this.disposables.push(
+      this.panel.webview.onDidReceiveMessage((raw: unknown) => {
+        const message = spec.parse(raw);
+        if (!message) {
+          output.appendLine(`${spec.viewType}: ignored an invalid message`);
+          return;
+        }
+        Promise.resolve(spec.onMessage(message)).catch((error) =>
+          output.appendLine(`${spec.viewType}: ${errorText(error)}`),
+        );
+      }),
+    );
+  }
+
+  post(message: Out): void {
+    void this.panel.webview.postMessage(message);
+  }
+
+  get visible(): boolean {
+    return this.panel.visible;
+  }
+
+  setTitle(title: string): void {
+    this.panel.title = title;
+  }
+
+  onDidDispose(listener: () => void): void {
+    this.disposables.push(this.panel.onDidDispose(listener));
+  }
+
+  onDidChangeVisibility(listener: (visible: boolean) => void): void {
+    this.disposables.push(this.panel.onDidChangeViewState(() => listener(this.panel.visible)));
+  }
+
+  dispose(): void {
+    for (const d of this.disposables) d.dispose();
+    this.panel.dispose();
+  }
+}

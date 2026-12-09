@@ -1,0 +1,332 @@
+import { describe, expect, it } from 'vitest';
+import { JiraApi, listFields, updateArgs } from '../src/core/jiraApi';
+import { data, fakeClient, fixture, when } from './helpers';
+
+const statuses = when('jira workitem statuses query', (args) =>
+  data(args.flatMap((a, i) => (args[i - 1] === '--id' ? [{ id: a, name: `Status ${a}` }] : []))),
+);
+
+describe('JiraApi', () => {
+  it('reads the board configuration: columns from the scope, status names, filter jql and the points field', async () => {
+    const client = fakeClient(
+      when('jira board scope query', () => fixture('board-scope.json')),
+      when('jira filter get 11079', () => data({ jql: 'project = VIBE ORDER BY Rank ASC' })),
+      statuses,
+    );
+    const config = await new JiraApi(client).boardConfig(718);
+    expect(config).toMatchObject({
+      id: 718,
+      name: 'Cath Scrum Board',
+      type: 'scrum',
+      projectKey: 'VIBE',
+      pointsField: 'customfield_10034',
+    });
+    expect(config.filterJql).toBe('project = VIBE');
+    expect(config.columns.map((c) => c.name)).toEqual([
+      'To Do',
+      'In Progress',
+      'Code Review',
+      'Ready for test',
+      'In test',
+      'Ready for sign off',
+      'Done',
+    ]);
+    expect(config.columns[1]).toMatchObject({
+      statusIds: ['10198', '10300', '3', '10085'],
+      statusNames: ['Status 10198', 'Status 10300', 'Status 3', 'Status 10085'],
+    });
+    expect(
+      client.calls.find((c) => c.args.includes('statuses'))?.args.filter((a) => /^\d+$/.test(a)),
+    ).toHaveLength(11);
+  });
+
+  it('combines the board sub query, keeps wip limits, skips empty columns and treats other board types as kanban', async () => {
+    const raw = {
+      data: {
+        id: 5,
+        name: 'K',
+        type: 'simple',
+        filter: { id: '9' },
+        subQuery: { query: 'fixVersion is EMPTY' },
+        estimation: { type: 'field', field: { fieldId: 'customfield_99' } },
+        columnConfig: {
+          columns: [
+            { name: 'Backlog', statuses: [] },
+            { name: 'Doing', max: 3, min: 1, statuses: [{ id: '7' }] },
+            { statuses: [{ id: '8' }] },
+          ],
+        },
+      },
+    };
+    const api = new JiraApi(
+      fakeClient(
+        when('jira board scope query', () => raw),
+        when('jira filter get 9', () => data({ jql: 'project = K order by rank' })),
+        statuses,
+      ),
+    );
+    const config = await api.boardConfig(5);
+    expect(config.type).toBe('kanban');
+    expect(config.filterJql).toBe('(project = K) AND (fixVersion is EMPTY)');
+    expect(config.columns).toEqual([
+      { name: 'Doing', statusIds: ['7'], statusNames: ['Status 7'], max: 3, min: 1 },
+      { name: 'Column', statusIds: ['8'], statusNames: ['Status 8'], max: undefined, min: undefined },
+    ]);
+    expect(api.pointsField).toBe('customfield_99');
+  });
+
+  it('handles a board with no filter and no columns', async () => {
+    const api = new JiraApi(fakeClient(when('jira board scope query', () => data({ id: 1 }))));
+    expect(await api.boardConfig(1)).toMatchObject({
+      name: '1',
+      filterJql: '',
+      columns: [],
+      pointsField: 'customfield_10034',
+    });
+  });
+
+  it('lists sprints by state and quick filters', async () => {
+    const client = fakeClient(
+      when('jira board sprints query --id 718 --state active', () => fixture('sprints-active.json')),
+      when('jira board sprints query --id 718 --state future', () =>
+        data({
+          sprints: [
+            { id: 2, name: 'Next', state: 'future' },
+            { id: 3, state: 'bogus' },
+          ],
+        }),
+      ),
+      when('jira board quick-filter query', () => fixture('quick-filters.json')),
+    );
+    const api = new JiraApi(client);
+    const sprints = await api.sprints(718);
+    expect(sprints.map((s) => [s.id, s.name, s.state])).toEqual([
+      [997, 'Cath Sprint 3', 'active'],
+      [2, 'Next', 'future'],
+    ]);
+    expect(sprints[0]).toMatchObject({ endDate: '2025-11-11T09:00:00.000Z', goal: undefined });
+    const filters = await api.quickFilters(718);
+    expect(filters.map((f) => f.name)).toEqual([
+      'Assigned to me',
+      'Recently Updated',
+      'Deployed to production',
+    ]);
+    expect(filters[0]?.jql).toBe('assignee = currentUser()');
+  });
+
+  it('searches boards by project key or by name and gets one board', async () => {
+    const boards = {
+      data: {
+        boards: [{ id: 1, name: 'A', type: 'scrum', location: { projectKey: 'ABC' } }, { name: 'no id' }],
+      },
+    };
+    const client = fakeClient(
+      when('jira board query', () => boards),
+      when('jira board get --id 1', () => data([boards.data.boards[0]])),
+      when('jira board get --id 404', () => data([])),
+    );
+    const api = new JiraApi(client);
+    expect(await api.searchBoards('ABC')).toEqual([{ id: 1, name: 'A', type: 'scrum', projectKey: 'ABC' }]);
+    await api.searchBoards('my board');
+    expect(client.calls[0]?.args).toContain('--project');
+    expect(client.calls[1]?.args).toContain('--name');
+    expect((await api.board(1)).name).toBe('A');
+    await expect(api.board(404)).rejects.toThrow('not found');
+  });
+
+  it('queries issues in the flattened shape and follows the cursor', async () => {
+    const page = fixture('workitem-query.json');
+    const calls: string[][] = [];
+    const client = fakeClient((args) => {
+      calls.push([...args]);
+      return args.includes('--after')
+        ? data({ issues: [page.data.issues[0]] })
+        : data(page.data, { hasNextPage: true, nextCursor: 'cur' });
+    });
+    const issues = await new JiraApi(client).query('project = HDPI');
+    expect(issues).toHaveLength(5);
+    expect(calls[0]).toContain(listFields('customfield_10034'));
+    expect(calls[1]?.slice(-2)).toEqual(['--after', 'cur']);
+    const first = issues[0];
+    expect(first).toMatchObject({
+      key: 'HDPI-10444',
+      type: { name: 'Sub-task', subtask: true },
+      status: { name: 'Closed', category: 'done' },
+      priority: { name: '3-Medium' },
+    });
+    expect(first?.parent).toMatchObject({ key: 'HDPI-10388', epic: false });
+    expect(first?.sprints[0]).toMatchObject({ id: 22840, state: 'active' });
+    expect(first?.assignee?.email).toMatch(/@example\.test$/);
+  });
+
+  it('stops paging at the limit', async () => {
+    const page = fixture('workitem-query.json');
+    const client = fakeClient(() => data(page.data, { hasNextPage: true, nextCursor: 'cur' }));
+    const issues = await new JiraApi(client).query('x', { max: 6 });
+    expect(issues).toHaveLength(6);
+    expect(client.calls).toHaveLength(2);
+  });
+
+  it('copes with a result that has no issues', async () => {
+    const api = new JiraApi(fakeClient(() => data({})));
+    expect(await api.query('x')).toEqual([]);
+  });
+
+  it('reads an issue with its description, comments and history', async () => {
+    const client = fakeClient(
+      when('jira workitem get HDPI-10444', () => fixture('workitem-get.json')),
+      when('jira workitem changelog query', () => fixture('changelog.json')),
+    );
+    const api = new JiraApi(client);
+    const detail = await api.issue('HDPI-10444');
+    expect(detail.comments).toHaveLength(4);
+    expect(detail.comments[0]?.bodyHtml).toContain('<p>');
+    expect(detail.labels).toEqual(['Feature-Enhancement', 'Incident']);
+    expect(client.calls[0]?.args).toContain('--comments');
+    const history = await api.history('HDPI-10444');
+    expect(history).toHaveLength(5);
+    expect(history[4]?.items[0]).toMatchObject({ field: 'status', from: 'New', to: 'In QA' });
+  });
+
+  it('throws when an issue is missing', async () => {
+    await expect(new JiraApi(fakeClient(() => data([]))).issue('A-1')).rejects.toThrow('not found');
+  });
+
+  it('reads transitions with their screen fields', async () => {
+    const api = new JiraApi(
+      fakeClient(when('jira workitem transition --id VIBE-759', () => fixture('transitions.json'))),
+    );
+    const transitions = await api.transitions('VIBE-759');
+    const closed = transitions.find((t) => t.toName === 'Closed');
+    expect(closed?.category).toBe('Done');
+    const resolution = closed?.fields.find((f) => f.id === 'resolution');
+    expect(resolution).toMatchObject({ required: true, schemaType: 'resolution' });
+    expect(resolution?.allowed.length).toBeGreaterThan(0);
+    const fix = closed?.fields.find((f) => f.id === 'fixVersions');
+    expect(fix).toMatchObject({ required: false, schemaType: 'array', itemsType: 'version' });
+    expect(fix?.allowed[0]).toMatchObject({ label: 'September' });
+  });
+
+  it('transitions with fields and a markdown comment, as a write to that issue', async () => {
+    const client = fakeClient(() => data({}));
+    const api = new JiraApi(client);
+    await api.transition('A-1', '41', {
+      fieldArgs: ['--field', 'resolution={"id":"1"}'],
+      commentMarkdown: 'Done **now**',
+    });
+    expect(client.calls[0]).toEqual({
+      args: [
+        'jira',
+        'workitem',
+        'transition',
+        '--id',
+        'A-1',
+        '--transition-id',
+        '41',
+        '--field',
+        'resolution={"id":"1"}',
+        '--transition-comment',
+        'Done **now**',
+        '--transition-comment-format',
+        'markdown',
+      ],
+      options: { writeKey: 'A-1' },
+    });
+    await api.transition('A-1', '11', { commentMarkdown: '  ' });
+    expect(client.calls[1]?.args).toEqual([
+      'jira',
+      'workitem',
+      'transition',
+      '--id',
+      'A-1',
+      '--transition-id',
+      '11',
+    ]);
+  });
+
+  it('updates, comments, and reads priorities and users', async () => {
+    const client = fakeClient(
+      when('jira workitem priorities query', () => fixture('priorities.json')),
+      when('user search', () => fixture('user-search.json')),
+      when('user get', () => data({ accountId: 'me', name: 'Me' })),
+      () => data({}),
+    );
+    const api = new JiraApi(client);
+    await api.update('A-1', { summary: 'S' });
+    await api.addComment('A-1', 'hi');
+    expect(client.calls[0]?.options).toEqual({ writeKey: 'A-1' });
+    expect(client.calls[1]).toEqual({
+      args: [
+        'jira',
+        'workitem',
+        'comment',
+        'create',
+        '--issue-id',
+        'A-1',
+        '--body',
+        'hi',
+        '--body-format',
+        'markdown',
+      ],
+      options: { writeKey: 'A-1' },
+    });
+    expect((await api.priorities())[0]).toEqual({ id: '10000', name: '1-Highest' });
+    expect((await api.searchUsers('li'))[0]?.displayName).toBeTruthy();
+    expect(await api.currentUser()).toMatchObject({ accountId: 'me', displayName: 'Me' });
+    await expect(new JiraApi(fakeClient(() => data(null))).currentUser()).rejects.toThrow();
+  });
+});
+
+describe('updateArgs', () => {
+  it('builds one flag per changed field, sending text as markdown', () => {
+    expect(
+      updateArgs('A-1', {
+        summary: 'S',
+        descriptionMarkdown: '# D',
+        assignee: 'me',
+        priority: '2-High',
+        points: 3,
+        labels: ['a', 'b'],
+        sprint: 12,
+      }),
+    ).toEqual([
+      'jira',
+      'workitem',
+      'update',
+      '--id',
+      'A-1',
+      '--summary',
+      'S',
+      '--description',
+      '# D',
+      '--description-format',
+      'markdown',
+      '--assignee',
+      'me',
+      '--priority',
+      '2-High',
+      '--story-points',
+      '3',
+      '--labels',
+      'a,b',
+      '--sprint',
+      '12',
+    ]);
+  });
+
+  it('clears the sprint, the points and the assignee', () => {
+    expect(updateArgs('A-1', { sprint: 'none', points: null, assignee: 'none' }, 'customfield_9')).toEqual([
+      'jira',
+      'workitem',
+      'update',
+      '--id',
+      'A-1',
+      '--assignee',
+      'none',
+      '--field',
+      'customfield_9=null',
+      '--sprint',
+      'none',
+    ]);
+  });
+});

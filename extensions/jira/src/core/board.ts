@@ -1,0 +1,148 @@
+import type { BoardColumn, BoardConfig, Issue, StatusRef, Swimlane, Transition } from './types';
+
+export function columnIndexOf(config: BoardConfig, statusId: string): number {
+  return config.columns.findIndex((column) => column.statusIds.includes(statusId));
+}
+
+export function filterIssues(issues: readonly Issue[], text: string): Issue[] {
+  const needle = text.trim().toLowerCase();
+  if (!needle) return [...issues];
+  return issues.filter((issue) =>
+    [
+      issue.key,
+      issue.summary,
+      issue.assignee?.displayName,
+      issue.type.name,
+      issue.priority?.name,
+      ...issue.labels,
+    ]
+      .filter((part): part is string => !!part)
+      .some((part) => part.toLowerCase().includes(needle)),
+  );
+}
+
+export interface Lane {
+  id: string;
+  label: string;
+  cells: Issue[][];
+}
+
+function laneOf(issue: Issue, swimlane: Swimlane): { id: string; label: string } {
+  if (swimlane === 'epic') {
+    return issue.parent
+      ? { id: issue.parent.key, label: `${issue.parent.key} ${issue.parent.summary}` }
+      : { id: '', label: 'No epic' };
+  }
+  if (swimlane === 'assignee') {
+    return issue.assignee
+      ? { id: issue.assignee.accountId, label: issue.assignee.displayName }
+      : { id: '', label: 'Unassigned' };
+  }
+  return { id: 'all', label: '' };
+}
+
+/** Issues grouped into swimlanes of one cell per column, in the order given. `columnFor` lets a pending move place a card early. */
+export function buildLanes(
+  config: BoardConfig,
+  issues: readonly Issue[],
+  swimlane: Swimlane,
+  columnFor: (issue: Issue) => number = (issue) => columnIndexOf(config, issue.status.id),
+): Lane[] {
+  const lanes = new Map<string, Lane>();
+  for (const issue of issues) {
+    const column = columnFor(issue);
+    if (column < 0) continue;
+    const { id, label } = laneOf(issue, swimlane);
+    let lane = lanes.get(id);
+    if (!lane) {
+      lane = { id, label, cells: config.columns.map(() => []) };
+      lanes.set(id, lane);
+    }
+    lane.cells[column]?.push(issue);
+  }
+  const ordered = [...lanes.values()];
+  if (swimlane === 'none')
+    return ordered.length ? ordered : [{ id: 'all', label: '', cells: config.columns.map(() => []) }];
+  return ordered.sort((a, b) => Number(a.id === '') - Number(b.id === '') || a.label.localeCompare(b.label));
+}
+
+export type WipState = 'none' | 'ok' | 'at' | 'over';
+
+export function wipState(count: number, column: Pick<BoardColumn, 'max'>): WipState {
+  if (column.max === undefined) return 'none';
+  if (count > column.max) return 'over';
+  return count === column.max ? 'at' : 'ok';
+}
+
+export function columnCounts(
+  config: BoardConfig,
+  issues: readonly Issue[],
+  columnFor?: (issue: Issue) => number,
+): number[] {
+  const counts = config.columns.map(() => 0);
+  for (const issue of issues) {
+    const column = columnFor ? columnFor(issue) : columnIndexOf(config, issue.status.id);
+    if (column >= 0) counts[column] = (counts[column] ?? 0) + 1;
+  }
+  return counts;
+}
+
+export type DropChoice = { kind: 'same' } | { kind: 'transition'; transition: Transition } | { kind: 'none' };
+
+/** The transition that moves an issue into a column: the first, in the column's status order, that the issue can reach. */
+export function pickTransition(
+  column: BoardColumn,
+  current: StatusRef,
+  transitions: readonly Transition[],
+): DropChoice {
+  if (column.statusIds.includes(current.id)) return { kind: 'same' };
+  for (const name of column.statusNames) {
+    const transition = transitions.find((t) => t.toName.toLowerCase() === name.toLowerCase());
+    if (transition) return { kind: 'transition', transition };
+  }
+  return { kind: 'none' };
+}
+
+/** Cards moved before Jira has confirmed it; a failed move puts the card back by forgetting it. */
+export class OptimisticMoves {
+  private readonly pending = new Map<string, number>();
+
+  begin(key: string, column: number): void {
+    this.pending.set(key, column);
+  }
+
+  settle(key: string): void {
+    this.pending.delete(key);
+  }
+
+  rollback(key: string): boolean {
+    return this.pending.delete(key);
+  }
+
+  isPending(key: string): boolean {
+    return this.pending.has(key);
+  }
+
+  pendingKeys(): Set<string> {
+    return new Set(this.pending.keys());
+  }
+
+  columnFor(config: BoardConfig, issue: Issue): number {
+    return this.pending.get(issue.key) ?? columnIndexOf(config, issue.status.id);
+  }
+}
+
+export function daysLeft(endDate: string | undefined, now: Date): number | undefined {
+  if (!endDate) return undefined;
+  const end = Date.parse(endDate);
+  if (Number.isNaN(end)) return undefined;
+  return Math.max(0, Math.ceil((end - now.getTime()) / 86_400_000));
+}
+
+export function initials(name: string | undefined): string {
+  const parts = (name ?? '').split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  const first = parts[0] ?? '';
+  const last = parts.length > 1 ? (parts[parts.length - 1] ?? '') : '';
+  return `${first[0] ?? ''}${last[0] ?? ''}`.toUpperCase();
+}
