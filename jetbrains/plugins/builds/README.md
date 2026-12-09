@@ -30,3 +30,9 @@ Under **Settings | Tools | HMCTS Builds**.
 | PR alerts scope     | `workspace`               | `workspace` alerts only for repos in `workspace.yaml`; `all` for every open PR you have in `hmcts`.                                          |
 | Investigate command | `hai`                     | Command that starts Claude; extra arguments such as `hai --bg` are split on whitespace.                                                      |
 | Investigate prompt  | see Settings              | Placeholders: `{buildUrl} {repo} {clonePath} {pr} {branch} {commit} {failedStage}`. Clauses whose placeholders are all empty are dropped.    |
+
+## Publishing
+
+Every merge to `master` that changes this plugin publishes it to the JetBrains Marketplace, as release `jetbrains-builds-v0.1.<run number>`. `.github/workflows/jetbrains-release.yml` republishes a release's zip with the `tag` input.
+
+The repository needs the secrets `JETBRAINS_MARKETPLACE_TOKEN` (a token from the Marketplace profile, without it publishing is skipped) and `CERTIFICATE_CHAIN`, `PRIVATE_KEY` and `PRIVATE_KEY_PASSWORD` (the plugin signing key, without them the zip is released unsigned).
