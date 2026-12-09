@@ -13,12 +13,13 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.api.assertThrows
+import uk.gov.hmcts.ide.common.JsonTree
 import uk.gov.hmcts.notify.tools.KeyStore
 import uk.gov.hmcts.notify.tools.KeyVaultError
 import uk.gov.hmcts.notify.tools.NotifyClient
 import uk.gov.hmcts.notify.tools.NotifyProduct
 import uk.gov.hmcts.notify.tools.mergeProducts
-import uk.gov.hmcts.notify.tools.parseJson
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
@@ -412,7 +413,8 @@ class NotifySideViewTest {
         assertEquals(2, env.notify.calls.count { it.path == "/v2/templates" })
         assertEquals(1, env.reads.size)
 
-        env.sidebar.forgetKey()
+        env.service.forgetKeys()
+        env.sidebar.keysForgotten()
         until("the status") { view.posted("status").isNotEmpty() }
         env.sidebar.receive("""{"type":"refresh"}""")
         until("the reload") { view.posted("templates").size > 2 }
@@ -445,6 +447,7 @@ class NotifySideViewTest {
         val env = setUp()
         val view = env.sidebarView
         env.sidebar.receive("""{"type":"ready"}""")
+        until("the products") { view.posted("init").isNotEmpty() }
         env.sidebar.receive("""{"type":"selectProduct","product":"sptribs"}""")
         until("templates") { view.posted("templates").isNotEmpty() }
 
@@ -488,9 +491,35 @@ class NotifySideViewTest {
     }
 
     @Test
+    fun `opens no panel for a template whose id can't be a folder name`() {
+        val env = setUp()
+        assertThrows<IllegalArgumentException> { env.panels.open(product(env), TemplateRef("../x", "x")) }
+        assertTrue(env.panelsCreated.isEmpty())
+        env.sidebar.receive("""{"type":"ready"}""")
+        env.sidebar.receive("""{"type":"selectProduct","product":"sptribs"}""")
+        until("templates") { env.sidebarView.posted("templates").isNotEmpty() }
+        env.sidebar.receive("""{"type":"openTemplate","template":"../x"}""")
+        until("the error") { env.sidebarView.errors.isNotEmpty() }
+        assertTrue(env.panelsCreated.isEmpty())
+    }
+
+    @Test
+    fun `shows the error and loads again when setting up the editor throws`() {
+        val env = setUp()
+        env.panels.open(product(env), TemplateRef(TEMPLATE_ID, "x"))
+        val panel = env.panelsCreated.single()
+        panel.failSetTitle = true
+        panel.send("""{"type":"ready"}""")
+        until("the error") { panel.posted("loadError").isNotEmpty() }
+        panel.failSetTitle = false
+        env.panels.open(product(env), TemplateRef(TEMPLATE_ID, "x"))
+        until("init after reopening") { panel.posted("init").isNotEmpty() }
+    }
+
+    @Test
     fun `refuses to open a template of a product that isn't listed`() {
         val env = setUp()
-        val error = org.junit.jupiter.api.assertThrows<IllegalStateException> { env.sidebar.openTemplate("nope", TEMPLATE_ID) }
+        val error = assertThrows<IllegalStateException> { env.sidebar.openTemplate("nope", TEMPLATE_ID) }
         assertEquals("No Notify product \"nope\": check the products setting.", error.message)
     }
 
@@ -506,4 +535,4 @@ class NotifySideViewTest {
     }
 }
 
-private fun parseProducts(text: String) = parseJson(text)
+private fun parseProducts(text: String) = JsonTree.parse(text)

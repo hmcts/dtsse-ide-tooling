@@ -4,15 +4,14 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import uk.gov.hmcts.ide.common.JsonTree
+import uk.gov.hmcts.ide.common.int
+import uk.gov.hmcts.ide.common.obj
+import uk.gov.hmcts.ide.common.string
 import uk.gov.hmcts.notify.tools.NotifyPreview
 import uk.gov.hmcts.notify.tools.NotifyProduct
 import uk.gov.hmcts.notify.tools.NotifyTemplate
 import uk.gov.hmcts.notify.tools.TemplateType
-import uk.gov.hmcts.notify.tools.asBoolean
-import uk.gov.hmcts.notify.tools.asInt
-import uk.gov.hmcts.notify.tools.asObject
-import uk.gov.hmcts.notify.tools.asString
-import uk.gov.hmcts.notify.tools.parseJson
 
 data class TemplateSummary(val id: String, val name: String, val type: TemplateType)
 
@@ -224,34 +223,32 @@ sealed interface EditorToHost {
 
 /** Null for a message that isn't one the side view sends. */
 fun parsePickerMessage(json: String): PickerToHost? {
-    val msg = parseJson(json).asObject() ?: return null
-    return when (msg["type"].asString()) {
+    val msg = JsonTree.parse(json).obj() ?: return null
+    return when (msg["type"].string()) {
         "ready" -> PickerToHost.Ready
-        "selectProduct" -> PickerToHost.SelectProduct(msg["product"].asString() ?: return null)
+        "selectProduct" -> PickerToHost.SelectProduct(msg["product"].string() ?: return null)
         "refresh" -> PickerToHost.Refresh
-        "openTemplate" -> PickerToHost.OpenTemplate(msg["template"].asString() ?: return null)
+        "openTemplate" -> PickerToHost.OpenTemplate(msg["template"].string() ?: return null)
         else -> null
     }
 }
 
 /** Null for a message that isn't one the editor sends. */
 fun parseEditorMessage(json: String): EditorToHost? {
-    val msg = parseJson(json).asObject() ?: return null
-    return when (msg["type"].asString()) {
+    val msg = JsonTree.parse(json).obj() ?: return null
+    return when (msg["type"].string()) {
         "ready" -> EditorToHost.Ready
         "retry" -> EditorToHost.Retry
-        "preview" -> EditorToHost.Preview(msg["id"].asInt() ?: return null, msg["data"].asObject() ?: return null)
+        "preview" -> EditorToHost.Preview(msg["id"].int() ?: return null, msg["data"].obj() ?: return null)
         "cancelPreview" -> EditorToHost.CancelPreview
-        "dataChanged" -> EditorToHost.DataChanged(msg["data"].asObject() ?: return null)
+        "dataChanged" -> EditorToHost.DataChanged(msg["data"].obj() ?: return null)
         "loadData" -> EditorToHost.LoadData
-        "saveData" -> EditorToHost.SaveData(msg["data"].asObject() ?: return null)
-        "saveDraft" -> EditorToHost.SaveDraft(msg["subject"].asString() ?: return null, msg["body"].asString() ?: return null)
+        "saveData" -> EditorToHost.SaveData(msg["data"].obj() ?: return null)
+        "saveDraft" -> EditorToHost.SaveDraft(msg["subject"].string() ?: return null, msg["body"].string() ?: return null)
         "discardDraft" -> EditorToHost.DiscardDraft
-        "copy" -> EditorToHost.Copy(msg["what"].asString() ?: return null, msg["text"].asString() ?: return null)
-        "showDiff" -> EditorToHost.ShowDiff(msg["subject"].asString() ?: return null, msg["body"].asString() ?: return null)
+        "copy" -> EditorToHost.Copy(msg["what"].string() ?: return null, msg["text"].string() ?: return null)
+        "showDiff" -> EditorToHost.ShowDiff(msg["subject"].string() ?: return null, msg["body"].string() ?: return null)
         "openInNotify" -> EditorToHost.OpenInNotify
         else -> null
     }
 }
-
-internal fun JsonElement?.flag(): Boolean = asBoolean() == true

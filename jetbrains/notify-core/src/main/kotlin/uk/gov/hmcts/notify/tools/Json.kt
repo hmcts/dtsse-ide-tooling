@@ -1,6 +1,5 @@
 package uk.gov.hmcts.notify.tools
 
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -9,37 +8,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.math.BigDecimal
 import kotlin.math.abs
 
-private val NUMBER = Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")
-
-/**
- * Null for anything that is not strict JSON. The parser alone reads bare words such as `<html>` as literals.
- */
-fun parseJson(text: String): JsonElement? {
-    val element =
-        try {
-            Json.parseToJsonElement(text)
-        } catch (_: Exception) {
-            return null
-        }
-    if (element !is JsonPrimitive || element is JsonNull) return element
-    if (element.isString) return element.takeIf { text.trimStart().startsWith("\"") }
-    val content = element.content
-    return element.takeIf { content == "true" || content == "false" || NUMBER.matches(content) }
-}
-
 /** Whitespace as JavaScript's `trim` understands it. */
 fun jsTrim(text: String): String = text.trim { it.isWhitespace() || it == '\uFEFF' }
-
-fun JsonElement?.asObject(): JsonObject? = this as? JsonObject
-
-fun JsonElement?.asArray(): JsonArray? = this as? JsonArray
-
-fun JsonElement?.asString(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
-
-fun JsonElement?.asInt(): Int? = (this as? JsonPrimitive)?.takeIf { !it.isString && it !is JsonNull }?.content?.toDoubleOrNull()?.toInt()
-
-fun JsonElement?.asBoolean(): Boolean? =
-    (this as? JsonPrimitive)?.takeIf { !it.isString && it !is JsonNull }?.content?.let { if (it == "true") true else if (it == "false") false else null }
 
 /** Notify shows conditional text for these values. */
 fun isYes(value: JsonElement?): Boolean {

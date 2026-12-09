@@ -5,11 +5,11 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import uk.gov.hmcts.ide.common.JsonTree
+import uk.gov.hmcts.ide.common.int
+import uk.gov.hmcts.ide.common.obj
+import uk.gov.hmcts.ide.common.string
 import uk.gov.hmcts.notify.tools.SAFE_NAME
-import uk.gov.hmcts.notify.tools.asInt
-import uk.gov.hmcts.notify.tools.asObject
-import uk.gov.hmcts.notify.tools.asString
-import uk.gov.hmcts.notify.tools.parseJson
 import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
@@ -43,8 +43,8 @@ fun prettyJson(value: JsonElement, indent: String = ""): String =
 /** The JSON object in [file], or null when there is no file or it holds something else. Throws when it can't be read. */
 fun readSidecar(file: Path): JsonObject? {
     if (!Files.exists(file)) return null
-    val parsed = parseJson(Files.readString(file)) ?: throw IOException("it isn't valid JSON")
-    return parsed.asObject()
+    val parsed = JsonTree.parse(Files.readString(file)) ?: throw IOException("it isn't valid JSON")
+    return parsed.obj()
 }
 
 /** Writes [data] to [file], creating the sidecar folder with a `*` .gitignore so saved data is never committed. */
@@ -75,9 +75,9 @@ class NotifyStorage(val root: Path, product: String, template: String) {
 
     fun readDraft(): Draft? {
         val saved = readSidecar(draftFile) ?: return null
-        val body = saved["body"].asString() ?: return null
-        val baseVersion = saved["baseVersion"].asInt() ?: return null
-        return Draft(saved["subject"].asString().orEmpty(), body, baseVersion)
+        val body = saved["body"].string() ?: return null
+        val baseVersion = saved["baseVersion"].int() ?: return null
+        return Draft(saved["subject"].string().orEmpty(), body, baseVersion)
     }
 
     fun writeDraft(draft: Draft) {

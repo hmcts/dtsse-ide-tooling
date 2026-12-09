@@ -9,7 +9,7 @@ import com.intellij.openapi.components.service
 import com.intellij.util.messages.Topic
 import kotlinx.serialization.json.JsonElement
 import uk.gov.hmcts.notify.core.SelectionStore
-import uk.gov.hmcts.notify.tools.parseJson
+import uk.gov.hmcts.ide.common.JsonTree
 
 @Service(Service.Level.APP)
 @State(name = "HmctsNotifySettings", storages = [Storage("hmctsNotify.xml")])
@@ -37,7 +37,7 @@ class NotifySettings : PersistentStateComponent<NotifySettings.State>, Selection
         }
 
     /** The products setting as JSON, or null while it is blank or isn't valid JSON. */
-    fun productEntries(): JsonElement? = current.products.takeIf { it.isNotBlank() }?.let(::parseJson)
+    fun productEntries(): JsonElement? = current.products.takeIf { it.isNotBlank() }?.let(JsonTree::parse)
 
     fun notifyChanged() {
         ApplicationManager.getApplication().messageBus.syncPublisher(CHANGED).settingsChanged()

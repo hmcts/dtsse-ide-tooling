@@ -14,10 +14,13 @@ kotlin {
     }
 }
 
+val commonJar = project(":common").tasks.named("jar")
+
 dependencies {
     // The stdlib comes from the IDE at run time, so it is not bundled.
     compileOnly(kotlin("stdlib"))
     implementation(libs.kotlinx.serialization.json) { exclude(group = "org.jetbrains.kotlin") }
+    implementation(files(commonJar))
 
     testImplementation(kotlin("stdlib"))
     testImplementation(platform(libs.junit.bom))

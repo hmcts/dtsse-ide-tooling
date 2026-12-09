@@ -1,10 +1,14 @@
 package uk.gov.hmcts.notify.core
 
-import uk.gov.hmcts.notify.tools.CancelToken
+import uk.gov.hmcts.ide.common.CancelToken
+import java.util.concurrent.CancellationException
 import java.util.concurrent.Executor
 
-/** Runs tasks on [pool] one at a time, in the order they were submitted. */
-class SerialExecutor(private val pool: Executor) : Executor {
+/**
+ * Runs tasks on [pool] one at a time, in the order they were submitted. A task that throws is reported to [onError]
+ * and the next one still runs; a [CancellationException], which is how the IDE signals control flow, is rethrown.
+ */
+class SerialExecutor(private val pool: Executor, private val onError: (Throwable) -> Unit = {}) : Executor {
     private val queue = ArrayDeque<Runnable>()
     private var running = false
 
@@ -22,9 +26,19 @@ class SerialExecutor(private val pool: Executor) : Executor {
             val next = synchronized(queue) { queue.removeFirstOrNull().also { if (it == null) running = false } } ?: return
             try {
                 next.run()
-            } catch (_: Throwable) {
+            } catch (e: CancellationException) {
+                resume()
+                throw e
+            } catch (e: Throwable) {
+                onError(e)
             }
         }
+    }
+
+    /** Keeps the lane going on a new pool task when [drain] is left by an exception. */
+    private fun resume() {
+        val more = synchronized(queue) { queue.isNotEmpty().also { if (!it) running = false } }
+        if (more) pool.execute(::drain)
     }
 }
 

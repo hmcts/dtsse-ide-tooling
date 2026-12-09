@@ -31,7 +31,8 @@ private class Runs(private var result: CommandResult) : CommandRunner {
 class ReadSecretTest {
     private val runner = Runs(CommandResult(0, ""))
 
-    private fun read(vault: String = "amp-aat", secret: String = "x", windows: Boolean = false) = readSecret(vault, secret, runner, windows)
+    private fun read(vault: String = "amp-aat", secret: String = "x", windows: Boolean = false, pathEnv: String? = null) =
+        readSecret(vault, secret, runner, windows, pathEnv)
 
     @Test
     fun `runs az without a shell and returns the trimmed value`() {
@@ -41,6 +42,19 @@ class ReadSecretTest {
         assertEquals("az", file)
         assertEquals(listOf("keyvault", "secret", "show", "--vault-name", "sptribs-aat", "--name", "uk-gov-notify-api-key", "--query", "value", "-o", "tsv"), args)
         assertEquals(60_000L, timeout)
+    }
+
+    @Test
+    fun `starts az from the directory on the given PATH that holds it`() {
+        val dir = java.nio.file.Files.createTempDirectory("az-path")
+        try {
+            val az = java.nio.file.Files.createFile(dir.resolve("az")).toFile().apply { setExecutable(true) }
+            runner.answer("k")
+            read(pathEnv = "/nonexistent" + java.io.File.pathSeparator + dir)
+            assertEquals(az.path, runner.calls.single().first)
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
     }
 
     @Test

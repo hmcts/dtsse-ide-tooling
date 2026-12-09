@@ -1,5 +1,6 @@
 package uk.gov.hmcts.notify.tools
 
+import uk.gov.hmcts.ide.common.resolveExecutable
 import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -91,12 +92,15 @@ private fun explain(result: CommandResult, vault: String, secret: String): KeyVa
  *
  * @param windows whether `az` is `az.cmd`, which can only be started through cmd.exe. The names are checked against
  *     [SAFE_NAME] first, so cmd.exe has nothing to expand.
+ * @param pathEnv the PATH `az` is looked up on, which for an IDE started from the desktop is not the process PATH; the
+ *     bare name is used when `az` is not found there.
  */
 fun readSecret(
     vault: String,
     secret: String,
     runner: CommandRunner = ProcessCommandRunner,
     windows: Boolean = System.getProperty("os.name").startsWith("Windows"),
+    pathEnv: String? = System.getenv("PATH"),
 ): String {
     if (!SAFE_NAME.matches(vault) || !SAFE_NAME.matches(secret)) {
         throw KeyVaultError("Key Vault and secret names are letters, digits and hyphens, and start with a letter or digit.")
@@ -106,7 +110,7 @@ fun readSecret(
         if (windows) {
             runner.run("cmd.exe", listOf("/d", "/s", "/c", "az") + args, KEY_VAULT_TIMEOUT_MS)
         } else {
-            runner.run("az", args, KEY_VAULT_TIMEOUT_MS)
+            runner.run(resolveExecutable("az", pathEnv) ?: "az", args, KEY_VAULT_TIMEOUT_MS)
         }
     if (result.startFailed || result.timedOut || result.exitCode != 0) throw explain(result, vault, secret)
     val value = jsTrim(result.stdout)

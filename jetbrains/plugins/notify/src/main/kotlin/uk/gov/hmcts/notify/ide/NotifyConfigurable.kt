@@ -7,8 +7,8 @@ import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.builder.rows
-import uk.gov.hmcts.notify.tools.asArray
-import uk.gov.hmcts.notify.tools.parseJson
+import uk.gov.hmcts.ide.common.JsonTree
+import uk.gov.hmcts.ide.common.array
 
 class NotifyConfigurable :
     BoundSearchableConfigurable("GOV.UK Notify Templates", "uk.gov.hmcts.notify.settings", "uk.gov.hmcts.notify.settings") {
@@ -23,7 +23,7 @@ class NotifyConfigurable :
                     .bindText(state::products)
                     .validationOnApply {
                         val text = it.text.trim()
-                        if (text.isNotEmpty() && parseJson(text).asArray() == null) error("Enter a JSON array of products, or leave this blank.") else null
+                        if (text.isNotEmpty() && JsonTree.parse(text).array() == null) error("Enter a JSON array of products, or leave this blank.") else null
                     }
                     .comment(
                         "A JSON array of products to add to the built-in list, or to replace a built-in entry with the same <code>id</code>. " +

@@ -1,84 +1,23 @@
 package uk.gov.hmcts.notify.tools
 
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import uk.gov.hmcts.ide.common.CancelToken
+import uk.gov.hmcts.ide.common.HttpCall
+import uk.gov.hmcts.ide.common.HttpTransport
+import uk.gov.hmcts.ide.common.JdkHttpTransport
+import uk.gov.hmcts.ide.common.JsonTree
+import uk.gov.hmcts.ide.common.array
+import uk.gov.hmcts.ide.common.get
+import uk.gov.hmcts.ide.common.int
+import uk.gov.hmcts.ide.common.obj
+import uk.gov.hmcts.ide.common.string
 import java.io.IOException
-import java.net.URI
 import java.net.URLEncoder
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import java.time.Duration
 import java.util.Base64
-import java.util.concurrent.CancellationException
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.ExecutionException
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
-
-/** Lets a caller abandon a request that is under way. */
-class CancelToken {
-    private val listeners = CopyOnWriteArrayList<Runnable>()
-
-    @Volatile
-    var isCancelled: Boolean = false
-        private set
-
-    fun cancel() {
-        if (isCancelled) return
-        isCancelled = true
-        listeners.forEach(Runnable::run)
-    }
-
-    /** Runs [action] when the token is cancelled, or at once when it already is. */
-    fun onCancel(action: Runnable) {
-        listeners.add(action)
-        if (isCancelled) action.run()
-    }
-}
-
-data class ApiRequest(val url: String, val method: String, val headers: Map<String, String>, val body: String? = null)
-
-data class ApiResponse(val status: Int, val body: String)
-
-fun interface HttpTransport {
-    /**
-     * Throws [IOException] when the server can't be reached, and [CancellationException] when [cancel] fires first.
-     */
-    fun send(request: ApiRequest, cancel: CancelToken): ApiResponse
-}
-
-object JdkTransport : HttpTransport {
-    private val client: HttpClient by lazy { HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build() }
-
-    override fun send(request: ApiRequest, cancel: CancelToken): ApiResponse {
-        val builder =
-            try {
-                HttpRequest.newBuilder(URI.create(request.url))
-            } catch (e: IllegalArgumentException) {
-                throw IOException("${request.url} isn't a valid URL", e)
-            }
-        builder.timeout(Duration.ofSeconds(60))
-        request.headers.forEach { (name, value) -> builder.header(name, value) }
-        val publisher = request.body?.let(HttpRequest.BodyPublishers::ofString) ?: HttpRequest.BodyPublishers.noBody()
-        builder.method(request.method, publisher)
-        val future = client.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofString())
-        cancel.onCancel { future.cancel(true) }
-        try {
-            val response = future.get()
-            return ApiResponse(response.statusCode(), response.body())
-        } catch (e: ExecutionException) {
-            val cause = e.cause
-            throw if (cause is IOException) cause else IOException(cause?.message ?: cause?.javaClass?.simpleName, cause)
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
-            future.cancel(true)
-            throw CancellationException("Interrupted")
-        }
-    }
-}
 
 /** A Notify template as the API returns it. */
 data class NotifyTemplate(
@@ -140,6 +79,8 @@ class NotifyApiError(
 /** The URL without surrounding whitespace or trailing slashes, or null when nothing is left. */
 private fun normaliseUrl(url: String?): String? = url?.let { jsTrim(it).trimEnd('/') }?.takeIf { it.isNotEmpty() }
 
+private const val REQUEST_TIMEOUT_MS = 60_000L
+
 private fun formEncode(text: String): String = URLEncoder.encode(text, Charsets.UTF_8)
 
 /** `encodeURIComponent`. */
@@ -150,7 +91,7 @@ private fun encodePathSegment(text: String): String =
 class NotifyClient(
     apiKey: String,
     baseUrl: String? = null,
-    private val transport: HttpTransport = JdkTransport,
+    private val transport: HttpTransport = JdkHttpTransport,
 ) {
     private val key = parseApiKey(apiKey)
     private val baseUrl = normaliseUrl(baseUrl) ?: NOTIFY_API_URL
@@ -162,7 +103,7 @@ class NotifyClient(
     fun listTemplates(type: String? = null, cancel: CancelToken = CancelToken()): List<NotifyTemplate> {
         val query = if (type.isNullOrEmpty()) "" else "?type=${formEncode(type)}"
         val body = request("GET", "/v2/templates$query", null, cancel)
-        return body["templates"].asArray().orEmpty().mapNotNull { it.asObject()?.let(::template) }
+        return body["templates"].array().orEmpty().mapNotNull { it.obj()?.let(::template) }
     }
 
     fun getTemplate(id: String, cancel: CancelToken = CancelToken()): NotifyTemplate =
@@ -173,23 +114,23 @@ class NotifyClient(
         val body = JsonObject(mapOf("personalisation" to personalisation))
         val preview = request("POST", "/v2/template/${encodePathSegment(id)}/preview", body, cancel)
         return NotifyPreview(
-            id = preview["id"].asString() ?: id,
-            type = TemplateType.fromWire(preview["type"].asString()) ?: TemplateType.EMAIL,
-            version = preview["version"].asInt() ?: 0,
-            body = preview["body"].asString().orEmpty(),
-            subject = preview["subject"].asString(),
-            html = preview["html"].asString(),
+            id = preview["id"].string() ?: id,
+            type = TemplateType.fromWire(preview["type"].string()) ?: TemplateType.EMAIL,
+            version = preview["version"].int() ?: 0,
+            body = preview["body"].string().orEmpty(),
+            subject = preview["subject"].string(),
+            html = preview["html"].string(),
         )
     }
 
     private fun template(json: JsonElement): NotifyTemplate =
         NotifyTemplate(
-            id = json["id"].asString().orEmpty(),
-            type = TemplateType.fromWire(json["type"].asString()) ?: TemplateType.EMAIL,
-            name = json["name"].asString().orEmpty(),
-            version = json["version"].asInt() ?: 0,
-            body = json["body"].asString().orEmpty(),
-            subject = json["subject"].asString(),
+            id = json["id"].string().orEmpty(),
+            type = TemplateType.fromWire(json["type"].string()) ?: TemplateType.EMAIL,
+            name = json["name"].string().orEmpty(),
+            version = json["version"].int() ?: 0,
+            body = json["body"].string().orEmpty(),
+            subject = json["subject"].string(),
         )
 
     /** The parsed JSON, unchecked: each caller reads the shape Notify documents. */
@@ -200,19 +141,19 @@ class NotifyClient(
         if (body != null) headers["Content-Type"] = "application/json"
         val response =
             try {
-                transport.send(ApiRequest("$baseUrl$path", method, headers, body?.toString()), cancel)
+                transport.send(HttpCall("$baseUrl$path", method, headers, body?.toString(), timeoutMs = REQUEST_TIMEOUT_MS, cancel = cancel))
             } catch (e: IOException) {
                 val cause = e.cause?.message ?: e.message ?: e.javaClass.simpleName
                 throw IOException("Can't reach GOV.UK Notify at $baseUrl: $cause", e)
             }
-        val parsed = if (response.body.isEmpty()) JsonObject(emptyMap()) else parseJson(response.body)
+        val parsed = if (response.body.isEmpty()) JsonObject(emptyMap()) else JsonTree.parse(response.body)
         if (response.status !in 200..299) throw apiError(response.status, parsed, response.body)
         return parsed ?: throw NotifyApiError("GOV.UK Notify returned a response that isn't JSON from $method $path", response.status)
     }
 
     private fun apiError(status: Int, parsed: JsonElement?, text: String): NotifyApiError {
         val errors =
-            (parsed["errors"] as? JsonArray).orEmpty().mapNotNull { it.asObject() }.map { NotifyApiError.Detail(text(it["error"]), text(it["message"])) }
+            parsed["errors"].array().orEmpty().mapNotNull { it.obj() }.map { NotifyApiError.Detail(text(it["error"]), text(it["message"])) }
         val detail =
             if (errors.isNotEmpty()) {
                 errors.joinToString("; ") { if (it.error.isNotEmpty()) "${it.error}: ${it.message}" else it.message }
@@ -228,6 +169,4 @@ class NotifyClient(
             is JsonPrimitive -> if (value.content == "null" && !value.isString) "" else value.content
             else -> value.toString()
         }
-
-    private operator fun JsonElement?.get(name: String): JsonElement? = (this as? JsonObject)?.get(name)
 }

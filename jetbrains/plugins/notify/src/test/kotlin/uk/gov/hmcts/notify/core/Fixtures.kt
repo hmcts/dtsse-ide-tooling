@@ -4,10 +4,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import uk.gov.hmcts.notify.tools.ApiRequest
-import uk.gov.hmcts.notify.tools.ApiResponse
-import uk.gov.hmcts.notify.tools.CancelToken
-import uk.gov.hmcts.notify.tools.HttpTransport
+import uk.gov.hmcts.ide.common.HttpCall
+import uk.gov.hmcts.ide.common.HttpResult
+import uk.gov.hmcts.ide.common.HttpTransport
 import java.nio.file.Path
 import java.util.Base64
 import java.util.concurrent.CancellationException
@@ -30,6 +29,8 @@ fun obj(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 fun issuerOf(authorization: String): String =
     obj(String(Base64.getUrlDecoder().decode(authorization.removePrefix("Bearer ").split(".")[1]))).getValue("iss").jsonPrimitive.content
 
+private fun reply(status: Int, body: String) = HttpResult(status, body, "")
+
 /** A Notify API that answers after [delayMs], unless the request is cancelled first. */
 class FakeNotify(private val delayMs: Long = 0) : HttpTransport {
     class Call(val method: String, val path: String, val body: JsonObject?, val token: String)
@@ -40,30 +41,30 @@ class FakeNotify(private val delayMs: Long = 0) : HttpTransport {
 
     @Volatile var previewFails = false
 
-    override fun send(request: ApiRequest, cancel: CancelToken): ApiResponse {
+    override fun send(request: HttpCall): HttpResult {
         val path = request.url.removePrefix("https://notify.test")
         val body = request.body?.let(::obj)
         calls.add(Call(request.method, path, body, request.headers.getValue("Authorization")))
         val deadline = System.currentTimeMillis() + delayMs
         while (System.currentTimeMillis() < deadline) {
-            if (cancel.isCancelled) throw CancellationException()
+            if (request.cancel?.isCancelled == true) throw CancellationException()
             Thread.sleep(5)
         }
         return when (path) {
-            "/v2/templates" -> if (listFails) ApiResponse(500, "down") else ApiResponse(200, """{"templates":[$TEMPLATE_JSON]}""")
-            "/v2/template/$TEMPLATE_ID" -> ApiResponse(200, TEMPLATE_JSON)
+            "/v2/templates" -> if (listFails) reply(500, "down") else reply(200, """{"templates":[$TEMPLATE_JSON]}""")
+            "/v2/template/$TEMPLATE_ID" -> reply(200, TEMPLATE_JSON)
             "/v2/template/$TEMPLATE_ID/preview" -> if (previewFails) {
-                ApiResponse(400, """{"status_code":400,"errors":[{"error":"BadRequestError","message":"Missing personalisation: name"}]}""")
+                reply(400, """{"status_code":400,"errors":[{"error":"BadRequestError","message":"Missing personalisation: name"}]}""")
             } else {
                 val p = body!!.getValue("personalisation").jsonObject
                 val name = p.getValue("name").jsonPrimitive.content
                 val caseNumber = p.getValue("case number").jsonPrimitive.content
-                ApiResponse(
+                reply(
                     200,
                     """{"id":"$TEMPLATE_ID","type":"email","version":3,"subject":"Hearing for $caseNumber","body":"Dear $name","html":"<p>Dear $name</p>"}""",
                 )
             }
-            else -> ApiResponse(404, """{"status_code":404,"errors":[{"error":"NoResultFound","message":"No result found"}]}""")
+            else -> reply(404, """{"status_code":404,"errors":[{"error":"NoResultFound","message":"No result found"}]}""")
         }
     }
 }
@@ -85,6 +86,8 @@ class FakePanel(title: String, private val onMessage: (String) -> Unit) : Editor
 
     @Volatile var chosen: Path? = null
 
+    @Volatile var failSetTitle = false
+
     fun send(json: String) = onMessage(json)
 
     fun posted(type: String): List<JsonObject> = posted.filter { it["type"]?.jsonPrimitive?.content == type }
@@ -98,6 +101,7 @@ class FakePanel(title: String, private val onMessage: (String) -> Unit) : Editor
     }
 
     override fun setTitle(title: String) {
+        if (failSetTitle) throw IllegalStateException("no title")
         this.title = title
     }
 

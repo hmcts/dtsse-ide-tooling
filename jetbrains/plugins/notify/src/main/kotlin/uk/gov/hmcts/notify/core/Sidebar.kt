@@ -47,14 +47,26 @@ class NotifySidebar(
     /** Handles a message from the webview; [json] is its text. */
     fun receive(json: String) {
         val message = parsePickerMessage(json) ?: return
-        pool.execute { handleSafely(message) }
+        if (message is PickerToHost.SelectProduct) {
+            // The choice is recorded here, in arrival order; only the load, which can wait on Key Vault, goes to the pool.
+            val ticket =
+                try {
+                    select(message.product)
+                } catch (e: Throwable) {
+                    report(message, e)
+                    return
+                }
+            pool.execute { handleSafely(message) { runLoad(ticket, refresh = false) } }
+            return
+        }
+        pool.execute { handleSafely(message) { handle(message) } }
     }
 
     /** Reloads the selected product's templates from Notify. */
     fun refresh() = loadTemplates(refresh = true)
 
-    fun forgetKey() {
-        service.forgetKeys()
+    /** Says the keys were forgotten; the caller forgets them on the shared service. */
+    fun keysForgotten() {
         post(PickerMessages.status("Forgot the Notify API keys; they are read from Key Vault again when next needed."))
     }
 
@@ -62,13 +74,8 @@ class NotifySidebar(
     fun openTemplate(productId: String, templateId: String) {
         val product = requireProduct(productId)
         if (synchronized(lock) { selected } != productId) {
-            pool.execute {
-                try {
-                    select(productId)
-                } catch (e: Throwable) {
-                    env.log("Couldn't select $productId: ${errorMessage(e)}")
-                }
-            }
+            val ticket = select(productId)
+            pool.execute { handleSafely(PickerToHost.SelectProduct(productId)) { runLoad(ticket, refresh = false) } }
         }
         panels.open(product, TemplateRef(templateId, service.loadedTemplate(product, templateId)?.name ?: templateId))
     }
@@ -81,13 +88,17 @@ class NotifySidebar(
         if (current.vault != last?.vault || current.secret != last.secret) loadTemplates(refresh = false)
     }
 
-    private fun handleSafely(message: PickerToHost) {
+    private fun handleSafely(message: PickerToHost, action: () -> Unit) {
         try {
-            handle(message)
+            action()
         } catch (e: Throwable) {
-            env.log("Couldn't handle \"$message\": ${errorMessage(e)}")
-            env.showError("GOV.UK Notify Templates: ${errorMessage(e)}")
+            report(message, e)
         }
+    }
+
+    private fun report(message: PickerToHost, e: Throwable) {
+        env.log("Couldn't handle \"$message\": ${errorMessage(e)}")
+        env.showError("GOV.UK Notify Templates: ${errorMessage(e)}")
     }
 
     private fun handle(message: PickerToHost) {
@@ -101,7 +112,7 @@ class NotifySidebar(
                 postProducts()
                 if (current != null) loadTemplates(refresh = false)
             }
-            is PickerToHost.SelectProduct -> select(message.product)
+            is PickerToHost.SelectProduct -> runLoad(select(message.product), refresh = false)
             PickerToHost.Refresh -> refresh()
             is PickerToHost.OpenTemplate -> {
                 val current = synchronized(lock) { selected } ?: return
@@ -120,23 +131,37 @@ class NotifySidebar(
         post(PickerMessages.init(products, current))
     }
 
-    private fun select(productId: String) {
-        requireProduct(productId)
-        synchronized(lock) { selected = productId }
+    /** Makes [productId] the selection and starts a load, whose number later loads are compared with. */
+    private fun select(productId: String): LoadTicket {
+        val product = requireProduct(productId)
+        val ticket =
+            synchronized(lock) {
+                selected = productId
+                loaded = product
+                LoadTicket(product, ++load)
+            }
         store.selected = productId
-        loadTemplates(refresh = false)
+        return ticket
     }
 
     private fun requireProduct(id: String): NotifyProduct =
         service.product(id) ?: throw IllegalStateException("No Notify product \"$id\": check the products setting.")
 
+    private class LoadTicket(val product: NotifyProduct, val number: Int)
+
     private fun loadTemplates(refresh: Boolean) {
-        val product = synchronized(lock) { selected }?.let(service::product) ?: return
-        val mine =
+        val ticket =
             synchronized(lock) {
+                val product = selected?.let(service::product) ?: return
                 loaded = product
-                ++load
+                LoadTicket(product, ++load)
             }
+        runLoad(ticket, refresh)
+    }
+
+    private fun runLoad(ticket: LoadTicket, refresh: Boolean) {
+        val product = ticket.product
+        val mine = ticket.number
         fun stale() = synchronized(lock) { mine != load }
         val cached = service.keys.has(product.vault, product.secret)
         post(

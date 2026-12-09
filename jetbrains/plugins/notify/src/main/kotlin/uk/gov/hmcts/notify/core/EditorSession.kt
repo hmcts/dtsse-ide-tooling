@@ -1,18 +1,19 @@
 package uk.gov.hmcts.notify.core
 
 import kotlinx.serialization.json.JsonObject
-import uk.gov.hmcts.notify.tools.CancelToken
+import uk.gov.hmcts.ide.common.CancelToken
+import uk.gov.hmcts.ide.common.JsonTree
+import uk.gov.hmcts.ide.common.obj
 import uk.gov.hmcts.notify.tools.NotifyPreview
 import uk.gov.hmcts.notify.tools.NotifyProduct
 import uk.gov.hmcts.notify.tools.NotifyTemplate
 import uk.gov.hmcts.notify.tools.TemplateType
 import uk.gov.hmcts.notify.tools.apiPersonalisation
 import uk.gov.hmcts.notify.tools.findPlaceholders
-import uk.gov.hmcts.notify.tools.parseJson
-import uk.gov.hmcts.notify.tools.asObject
 import uk.gov.hmcts.notify.tools.templateAdminUrl
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.CancellationException
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -59,7 +60,7 @@ class NotifyEditorSession(
     pool: Executor,
 ) {
     private val storage = NotifyStorage(storageRoot, product.id, templateId)
-    private val lane = SerialExecutor(pool)
+    private val lane = SerialExecutor(pool) { env.log("A Notify task of $templateId failed: ${errorMessage(it)}") }
     private val renderer: LatestRenderer<PreviewRequest, PreviewOutput>
     private val loadPending = AtomicBoolean(false)
 
@@ -106,6 +107,11 @@ class NotifyEditorSession(
         lane.execute {
             try {
                 init()
+            } catch (e: Throwable) {
+                loadFailed = true
+                env.log("Couldn't load Notify template $templateId for ${product.label}: ${errorMessage(e)}")
+                post(EditorMessages.loadError(errorMessage(e)))
+                if (e is CancellationException) throw e
             } finally {
                 loadPending.set(false)
             }
@@ -248,8 +254,8 @@ class NotifyEditorSession(
     private fun loadData() {
         val file = env.chooseDataFile(storage.dataFile.parent) ?: return
         try {
-            val json = parseJson(Files.readString(file)) ?: throw IllegalArgumentException("it isn't valid JSON")
-            val parsed = json.asObject() ?: throw IllegalArgumentException("the file must contain a JSON object")
+            val json = JsonTree.parse(Files.readString(file)) ?: throw IllegalArgumentException("it isn't valid JSON")
+            val parsed = json.obj() ?: throw IllegalArgumentException("the file must contain a JSON object")
             post(EditorMessages.data(parsed))
         } catch (e: Exception) {
             post(EditorMessages.info("Couldn't load ${file.fileName}: ${errorMessage(e)}"))

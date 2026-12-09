@@ -28,34 +28,65 @@ class NotifyPanels(
     private val pool: Executor,
     private val factory: EditorPanelFactory,
 ) {
-    private class Entry {
+    private class Entry(val session: NotifyEditorSession) {
         var panel: EditorPanel? = null
-        var session: NotifyEditorSession? = null
+    }
+
+    /** Lets the session exist before its panel does: the panel is made last, so a session that can't be built opens no tab. */
+    private class LatePanel : EditorEnvironment {
+        lateinit var target: EditorEnvironment
+
+        override fun post(json: String) = target.post(json)
+
+        override fun setTitle(title: String) = target.setTitle(title)
+
+        override fun copyToClipboard(text: String) = target.copyToClipboard(text)
+
+        override fun openExternal(url: String) = target.openExternal(url)
+
+        override fun showDiff(title: String, left: DiffSide, right: DiffSide) = target.showDiff(title, left, right)
+
+        override fun chooseDataFile(startIn: Path): Path? = target.chooseDataFile(startIn)
+
+        override fun showError(message: String) = target.showError(message)
+
+        override fun log(line: String) = target.log(line)
     }
 
     private val sessions = ConcurrentHashMap<String, Entry>()
 
+    /** Throws when the template can't be opened, for the caller to report; nothing is opened then. */
     fun open(product: NotifyProduct, template: TemplateRef) {
         val id = "${product.id}/${template.id}"
-        val entry = Entry()
-        val existing = sessions.putIfAbsent(id, entry)
-        if (existing != null) {
-            existing.panel?.reveal()
-            if (existing.session?.failed == true) existing.session?.load()
+        if (reuse(sessions[id])) return
+        val late = LatePanel()
+        val entry = Entry(NotifyEditorSession(service, late, product, template.id, storageRoot(), pool))
+        val raced = sessions.putIfAbsent(id, entry)
+        if (raced != null) {
+            entry.session.dispose()
+            reuse(raced)
             return
         }
         try {
-            val panel = factory.create(product, template, "Notify: ${template.name}") { json -> entry.session?.receive(json) }
+            val panel = factory.create(product, template, "Notify: ${template.name}") { json -> entry.session.receive(json) }
+            late.target = panel
             entry.panel = panel
-            entry.session = NotifyEditorSession(service, panel, product, template.id, storageRoot(), pool)
         } catch (e: Throwable) {
             sessions.remove(id, entry)
+            entry.session.dispose()
             throw e
         }
     }
 
+    private fun reuse(existing: Entry?): Boolean {
+        existing ?: return false
+        existing.panel?.reveal()
+        if (existing.session.failed) existing.session.load()
+        return true
+    }
+
     fun dispose() {
-        sessions.values.forEach { it.session?.dispose() }
+        sessions.values.forEach { it.session.dispose() }
         sessions.clear()
     }
 }

@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import uk.gov.hmcts.notify.tools.CancelToken
+import uk.gov.hmcts.ide.common.CancelToken
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -39,6 +39,17 @@ class ConcurrencyTest {
         assertTrue(done.await(5, TimeUnit.SECONDS))
         assertEquals((0 until 20).toList(), order)
         assertFalse(overlapped.get())
+    }
+
+    @Test
+    fun `reports a serial task that throws`() {
+        val errors = CopyOnWriteArrayList<String>()
+        val serial = SerialExecutor(pool) { errors.add(it.message.orEmpty()) }
+        val done = CountDownLatch(1)
+        serial.execute { throw IllegalStateException("boom") }
+        serial.execute { done.countDown() }
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+        assertEquals(listOf("boom"), errors)
     }
 
     @Test

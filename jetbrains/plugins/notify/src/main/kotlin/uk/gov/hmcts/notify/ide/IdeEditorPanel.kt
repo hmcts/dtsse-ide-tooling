@@ -23,7 +23,7 @@ import uk.gov.hmcts.notify.core.TemplateRef
 import uk.gov.hmcts.notify.tools.NotifyProduct
 import java.awt.datatransfer.StringSelection
 import java.nio.file.Path
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** The virtual file an editor tab shows; it holds nothing, the webview shows the template. */
 class NotifyTemplateFile(templateId: String, @Volatile var title: String) : LightVirtualFile("$templateId.notify") {
@@ -43,21 +43,21 @@ class IdeEditorPanel(
 ) : EditorPanel {
     private class Attached(val editor: FileEditor, val host: WebviewHost)
 
-    private val attached = AtomicReference<Attached?>()
+    // A template can be open in several editors at once, such as a split or a tab in another window.
+    private val attached = CopyOnWriteArrayList<Attached>()
 
     init {
         file.panel = this
     }
 
-    /** The editor in the tab calls this when it has a webview, replacing the one of an earlier editor. */
+    /** An editor calls this when it has a webview; messages from it are accepted until it is detached. */
     fun attach(editor: FileEditor, host: WebviewHost) {
-        attached.set(Attached(editor, host))
-        host.onMessage { json -> if (attached.get()?.host === host) onMessage(json) }
+        attached.add(Attached(editor, host))
+        host.onMessage { json -> if (attached.any { it.host === host }) onMessage(json) }
     }
 
     fun detach(editor: FileEditor) {
-        val current = attached.get()
-        if (current?.editor === editor) attached.compareAndSet(current, null)
+        attached.removeIf { it.editor === editor }
     }
 
     override fun reveal() {
@@ -66,9 +66,9 @@ class IdeEditorPanel(
         }, ModalityState.nonModal())
     }
 
-    /** Messages for a tab that is closed are dropped: its webview asks for the template again when it is reopened. */
+    /** Reaches every editor showing the template. Messages for a tab that is closed are dropped: its webview asks for the template again when it is reopened. */
     override fun post(json: String) {
-        attached.get()?.host?.post(json)
+        attached.forEach { it.host.post(json) }
     }
 
     override fun setTitle(title: String) {

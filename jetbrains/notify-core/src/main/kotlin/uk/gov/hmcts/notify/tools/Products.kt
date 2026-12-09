@@ -1,6 +1,9 @@
 package uk.gov.hmcts.notify.tools
 
 import kotlinx.serialization.json.JsonElement
+import uk.gov.hmcts.ide.common.array
+import uk.gov.hmcts.ide.common.obj
+import uk.gov.hmcts.ide.common.string
 import java.text.Collator
 import java.util.Collections
 import java.util.Locale
@@ -74,13 +77,13 @@ val BUILT_IN_PRODUCTS: List<NotifyProduct> =
 val SAFE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9-]*")
 
 private fun fromEntry(value: JsonElement): NotifyProduct? {
-    val entry = value.asObject() ?: return null
-    val id = entry["id"].asString() ?: return null
-    val vault = entry["vault"].asString() ?: return null
-    val secret = entry["secret"].asString() ?: return null
+    val entry = value.obj() ?: return null
+    val id = entry["id"].string() ?: return null
+    val vault = entry["vault"].string() ?: return null
+    val secret = entry["secret"].string() ?: return null
     if (listOf(id, vault, secret).any { !SAFE_NAME.matches(it) }) return null
-    val label = entry["label"].asString()?.takeIf { jsTrim(it).isNotEmpty() } ?: id
-    return NotifyProduct(id, label, vault, secret, entry["note"].asString()?.takeIf { it.isNotEmpty() })
+    val label = entry["label"].string()?.takeIf { jsTrim(it).isNotEmpty() } ?: id
+    return NotifyProduct(id, label, vault, secret, entry["note"].string()?.takeIf { it.isNotEmpty() })
 }
 
 /**
@@ -89,7 +92,7 @@ private fun fromEntry(value: JsonElement): NotifyProduct? {
  */
 fun mergeProducts(entries: JsonElement?): List<NotifyProduct> {
     val byId = LinkedHashMap(BUILT_IN_PRODUCTS.associateBy { it.id })
-    for (entry in entries.asArray().orEmpty()) fromEntry(entry)?.let { byId[it.id] = it }
+    for (entry in entries.array().orEmpty()) fromEntry(entry)?.let { byId[it.id] = it }
     val collator = Collator.getInstance(Locale.ENGLISH)
     return byId.values.sortedWith { a, b -> collator.compare(a.label, b.label) }
 }

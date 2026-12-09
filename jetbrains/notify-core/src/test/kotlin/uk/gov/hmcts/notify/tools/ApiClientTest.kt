@@ -7,6 +7,10 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import uk.gov.hmcts.ide.common.CancelToken
+import uk.gov.hmcts.ide.common.HttpCall
+import uk.gov.hmcts.ide.common.HttpResult
+import uk.gov.hmcts.ide.common.HttpTransport
 import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.CancellationException
@@ -22,11 +26,11 @@ const val KEY = "my_test_key-$SERVICE-$SECRET"
 private fun decode(part: String) = Json.parseToJsonElement(String(Base64.getUrlDecoder().decode(part))).jsonObject
 
 class FakeTransport(private val status: Int = 200, private val body: String = "{}") : HttpTransport {
-    val calls = ArrayList<ApiRequest>()
+    val calls = ArrayList<HttpCall>()
 
-    override fun send(request: ApiRequest, cancel: CancelToken): ApiResponse {
-        calls.add(request)
-        return ApiResponse(status, body)
+    override fun send(call: HttpCall): HttpResult {
+        calls.add(call)
+        return HttpResult(status, body, call.url)
     }
 }
 
@@ -150,7 +154,7 @@ class NotifyClientTest {
         assertEquals("GOV.UK Notify returned a response that isn't JSON from GET /v2/templates", ok.message)
 
         val down =
-            NotifyClient(KEY, "https://notify.test") { _, _ -> throw IOException("ENOTFOUND notify.test") }
+            NotifyClient(KEY, "https://notify.test") { _ -> throw IOException("ENOTFOUND notify.test") }
         val error = assertThrows(IOException::class.java) { down.listTemplates() }
         assertEquals("Can't reach GOV.UK Notify at https://notify.test: ENOTFOUND notify.test", error.message)
     }
@@ -163,7 +167,7 @@ class NotifyClientTest {
 
     @Test
     fun `lets a cancellation through rather than reporting it as unreachable`() {
-        val cancelled = NotifyClient(KEY, "https://notify.test") { _, _ -> throw CancellationException() }
+        val cancelled = NotifyClient(KEY, "https://notify.test") { _ -> throw CancellationException() }
         assertThrows(CancellationException::class.java) { cancelled.listTemplates() }
     }
 
@@ -171,9 +175,9 @@ class NotifyClientTest {
     fun `passes the cancel token to the transport`() {
         var seen: CancelToken? = null
         val token = CancelToken()
-        NotifyClient(KEY, "https://notify.test") { _, cancel ->
-            seen = cancel
-            ApiResponse(200, "{}")
+        NotifyClient(KEY, "https://notify.test") { call ->
+            seen = call.cancel
+            HttpResult(200, "{}", call.url)
         }.getTemplate("t", token)
         assertEquals(token, seen)
     }
@@ -186,20 +190,5 @@ class NotifyClientTest {
     @Test
     fun `exposes the service id of its key`() {
         assertEquals(SERVICE, client(FakeTransport()).serviceId)
-    }
-}
-
-class CancelTokenTest {
-    @Test
-    fun `runs listeners once when cancelled, and at once for a late listener`() {
-        val token = CancelToken()
-        var count = 0
-        token.onCancel { count++ }
-        token.cancel()
-        token.cancel()
-        assertEquals(1, count)
-        token.onCancel { count++ }
-        assertEquals(2, count)
-        assertTrue(token.isCancelled)
     }
 }

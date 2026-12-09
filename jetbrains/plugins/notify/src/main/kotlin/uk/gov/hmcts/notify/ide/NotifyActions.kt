@@ -24,7 +24,7 @@ class ForgetKeysAction : DumbAwareAction() {
     override fun actionPerformed(e: AnActionEvent) {
         val app = NotifyApp.getInstance()
         app.service.forgetKeys()
-        ProjectManager.getInstance().openProjects.forEach { NotifyProject.getInstance(it).sidebar?.forgetKey() }
+        ProjectManager.getInstance().openProjects.forEach { NotifyProject.getInstance(it).sidebar?.keysForgotten() }
         NotifyNotifications.info(e.project, "Forgot the GOV.UK Notify API keys.")
     }
 }

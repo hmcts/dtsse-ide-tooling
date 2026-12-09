@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import uk.gov.hmcts.ide.common.JsonTree
 import java.text.Collator
 import java.util.Locale
 
@@ -30,7 +31,7 @@ class ProductsTest {
     fun `lets the entries replace a built-in entry and add new ones, sorted by label`() {
         val merged =
             mergeProducts(
-                parseJson(
+                JsonTree.parse(
                     """[{"id":"sptribs","label":"SPTribs (test key)","vault":"sptribs-aat","secret":"notify-test-key"},
                        {"id":"amp","vault":"amp-aat","secret":"notify-key"}]""",
                 ),
@@ -44,7 +45,7 @@ class ProductsTest {
 
     @Test
     fun `keeps a note, and a label that is blank falls back to the id`() {
-        val merged = mergeProducts(parseJson("""[{"id":"n","label":"  ","vault":"v","secret":"s","note":"careful"}]"""))
+        val merged = mergeProducts(JsonTree.parse("""[{"id":"n","label":"  ","vault":"v","secret":"s","note":"careful"}]"""))
         assertEquals(NotifyProduct("n", "n", "v", "s", "careful"), merged.single { it.id == "n" })
     }
 
@@ -52,7 +53,7 @@ class ProductsTest {
     fun `drops entries it cannot use`() {
         val merged =
             mergeProducts(
-                parseJson(
+                JsonTree.parse(
                     """[{"id":"x"}, "nonsense", {"id":"../up","vault":"v","secret":"s"}, {"id":"y","vault":"v; rm -rf","secret":"s"}]""",
                 ),
             )
