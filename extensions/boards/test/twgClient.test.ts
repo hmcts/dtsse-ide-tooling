@@ -9,16 +9,15 @@ const ok = (data: unknown, extra: object = {}): RunResult => ({
 });
 
 function setup(respond: (args: readonly string[]) => RunResult | Promise<RunResult> = () => ok({})) {
-  const runs: { file: string; args: readonly string[]; env: NodeJS.ProcessEnv }[] = [];
-  const runner: Runner = async (file, args, options) => {
-    runs.push({ file, args, env: options.env });
+  const runs: { file: string; args: readonly string[] }[] = [];
+  const runner: Runner = async (file, args) => {
+    runs.push({ file, args });
     if (args[0] === 'auth') return { stdout: '', stderr: '', exitCode: 0 };
     return respond(args);
   };
   const client = createTwgClient({
     runner,
     twgPath: () => '/bin/twg',
-    env: () => ({ HOME: '/h', CLAUDECODE: '1', TWG_AGENT_DEFAULTS: '1', SSH_AGENT_PID: '9' }),
   });
   return { client, runs, calls: () => runs.filter((r) => r.args[0] !== 'auth') };
 }
@@ -59,16 +58,6 @@ describe('twgClient', () => {
   it('returns page info', async () => {
     const { client } = setup(() => ok({ issues: [] }, { pageInfo: { hasNextPage: true, nextCursor: 'c' } }));
     expect((await client.call(['x'])).pageInfo).toEqual({ hasNextPage: true, nextCursor: 'c' });
-  });
-
-  it('removes agent markers from the child environment but keeps ssh agent variables', async () => {
-    const { client, runs } = setup();
-    await client.call(['x']);
-    expect(runs.every((r) => r.env.CLAUDECODE === undefined && r.env.TWG_AGENT_DEFAULTS === undefined)).toBe(
-      true,
-    );
-    expect(runs[0]?.env.HOME).toBe('/h');
-    expect(runs[0]?.env.SSH_AGENT_PID).toBe('9');
   });
 
   it('refreshes the credentials once for a burst of parallel calls', async () => {
@@ -241,7 +230,7 @@ describe('twgClient', () => {
     });
   });
 
-  it('uses the default path and process environment', async () => {
+  it('uses the default path', async () => {
     const runner = vi.fn<Runner>(async () => ok({}));
     await createTwgClient({ runner }).call(['x']);
     expect(runner.mock.calls.some(([file]) => file === 'twg')).toBe(true);

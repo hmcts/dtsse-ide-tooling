@@ -1,5 +1,4 @@
 import * as vscode from 'vscode';
-import { scrubAgentEnv } from '../core/env';
 import { isAuthError, TwgError } from '../core/errors';
 import type { TwgClient } from '../core/twgClient';
 import { readSettings } from './settings';
@@ -57,14 +56,10 @@ export class Auth implements vscode.Disposable {
   }
 
   private async runSignIn(): Promise<void> {
-    const env: Record<string, string | null> = {};
-    const clean = scrubAgentEnv(process.env);
-    for (const name of Object.keys(process.env)) if (!(name in clean)) env[name] = null;
     const terminal = vscode.window.createTerminal({
       name: 'twg login',
       shellPath: readSettings().twgPath,
       shellArgs: ['login'],
-      env,
     });
     terminal.show();
     let closed = false;

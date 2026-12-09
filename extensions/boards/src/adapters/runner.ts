@@ -2,12 +2,12 @@ import { execFile } from 'node:child_process';
 import { TwgError } from '../core/errors';
 import type { Runner } from '../core/twgClient';
 
-export const execRunner: Runner = (file, args, { env, timeoutMs }) =>
+export const execRunner: Runner = (file, args, { timeoutMs }) =>
   new Promise((resolve, reject) => {
     const child = execFile(
       file,
       [...args],
-      { env, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, windowsHide: true },
+      { timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, windowsHide: true },
       (error, stdout, stderr) => {
         if (!error) return resolve({ stdout, stderr, exitCode: 0 });
         const failure = error as NodeJS.ErrnoException & { killed?: boolean; signal?: string | null };
