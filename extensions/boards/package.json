@@ -1,0 +1,414 @@
+{
+  "name": "hmcts-boards",
+  "displayName": "HMCTS Boards",
+  "description": "Work your team's boards, backlogs and tickets from VS Code through the Teamwork Graph CLI (twg): drag cards between columns, edit tickets and start work on a branch.",
+  "version": "0.1.0",
+  "publisher": "hmcts",
+  "private": true,
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hmcts/dtsse-ide-tooling.git",
+    "directory": "extensions/boards"
+  },
+  "homepage": "https://github.com/hmcts/dtsse-ide-tooling/tree/master/extensions/boards#readme",
+  "bugs": {
+    "url": "https://github.com/hmcts/dtsse-ide-tooling/issues"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "hmcts",
+    "board",
+    "kanban",
+    "scrum",
+    "twg"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "hmctsBoards",
+          "title": "HMCTS Boards",
+          "icon": "media/boards.svg"
+        }
+      ]
+    },
+    "views": {
+      "hmctsBoards": [
+        {
+          "id": "hmctsBoards.tree",
+          "name": "Tickets"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "hmctsBoards.tree",
+        "when": "hmctsBoards.state == signedOut",
+        "contents": "Sign in through the Teamwork Graph CLI (twg).\n[Sign In](command:hmctsBoards.signIn)"
+      },
+      {
+        "view": "hmctsBoards.tree",
+        "when": "hmctsBoards.state == noCli",
+        "contents": "The twg command was not found. Install the Teamwork Graph CLI or set hmctsBoards.twgPath.\n[Open Settings](command:workbench.action.openSettings?%5B%22hmctsBoards.twgPath%22%5D)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "hmctsBoards.signIn",
+        "title": "Sign In",
+        "category": "HMCTS Boards",
+        "icon": "$(sign-in)"
+      },
+      {
+        "command": "hmctsBoards.refresh",
+        "title": "Refresh",
+        "category": "HMCTS Boards",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "hmctsBoards.addBoard",
+        "title": "Add Board...",
+        "category": "HMCTS Boards",
+        "icon": "$(add)"
+      },
+      {
+        "command": "hmctsBoards.removeBoard",
+        "title": "Remove Board",
+        "category": "HMCTS Boards",
+        "icon": "$(close)"
+      },
+      {
+        "command": "hmctsBoards.openBoard",
+        "title": "Open Board",
+        "category": "HMCTS Boards",
+        "icon": "$(project)"
+      },
+      {
+        "command": "hmctsBoards.openBacklog",
+        "title": "Open Backlog",
+        "category": "HMCTS Boards",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "hmctsBoards.openTicket",
+        "title": "Open Ticket...",
+        "category": "HMCTS Boards",
+        "icon": "$(issues)"
+      },
+      {
+        "command": "hmctsBoards.openInBrowser",
+        "title": "Open in Browser",
+        "category": "HMCTS Boards",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "hmctsBoards.copyLink",
+        "title": "Copy Link",
+        "category": "HMCTS Boards",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "hmctsBoards.card.copyKey",
+        "title": "Copy Key",
+        "category": "HMCTS Boards"
+      },
+      {
+        "command": "hmctsBoards.card.copySummary",
+        "title": "Copy Key and Summary",
+        "category": "HMCTS Boards"
+      },
+      {
+        "command": "hmctsBoards.card.moveTo",
+        "title": "Move to...",
+        "category": "HMCTS Boards"
+      },
+      {
+        "command": "hmctsBoards.card.assignMe",
+        "title": "Assign to Me",
+        "category": "HMCTS Boards"
+      },
+      {
+        "command": "hmctsBoards.card.unassign",
+        "title": "Unassign",
+        "category": "HMCTS Boards"
+      },
+      {
+        "command": "hmctsBoards.card.assignTo",
+        "title": "Assign to...",
+        "category": "HMCTS Boards"
+      },
+      {
+        "command": "hmctsBoards.card.setPoints",
+        "title": "Set Points...",
+        "category": "HMCTS Boards"
+      },
+      {
+        "command": "hmctsBoards.card.setPriority",
+        "title": "Priority...",
+        "category": "HMCTS Boards"
+      },
+      {
+        "command": "hmctsBoards.card.addComment",
+        "title": "Add Comment...",
+        "category": "HMCTS Boards"
+      },
+      {
+        "command": "hmctsBoards.card.createBranch",
+        "title": "Create Branch",
+        "category": "HMCTS Boards"
+      },
+      {
+        "command": "hmctsBoards.card.startWork",
+        "title": "Start Work",
+        "category": "HMCTS Boards"
+      },
+      {
+        "command": "hmctsBoards.card.startWithClaude",
+        "title": "Start with Claude",
+        "category": "HMCTS Boards"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "hmctsBoards.addBoard",
+          "when": "view == hmctsBoards.tree",
+          "group": "navigation@1"
+        },
+        {
+          "command": "hmctsBoards.openTicket",
+          "when": "view == hmctsBoards.tree",
+          "group": "navigation@2"
+        },
+        {
+          "command": "hmctsBoards.refresh",
+          "when": "view == hmctsBoards.tree",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "hmctsBoards.openBoard",
+          "when": "view == hmctsBoards.tree && viewItem =~ /board/",
+          "group": "1_open@1"
+        },
+        {
+          "command": "hmctsBoards.openBacklog",
+          "when": "view == hmctsBoards.tree && viewItem =~ /board/",
+          "group": "1_open@2"
+        },
+        {
+          "command": "hmctsBoards.openInBrowser",
+          "when": "view == hmctsBoards.tree && viewItem =~ /(issue|board)/",
+          "group": "2_link@1"
+        },
+        {
+          "command": "hmctsBoards.copyLink",
+          "when": "view == hmctsBoards.tree && viewItem =~ /(issue|board)/",
+          "group": "2_link@2"
+        },
+        {
+          "command": "hmctsBoards.removeBoard",
+          "when": "view == hmctsBoards.tree && viewItem == boardStarred",
+          "group": "3_manage@1"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "hmctsBoards.openTicket",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "1_open@1"
+        },
+        {
+          "command": "hmctsBoards.openInBrowser",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "1_open@2"
+        },
+        {
+          "command": "hmctsBoards.card.copyKey",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "2_copy@1"
+        },
+        {
+          "command": "hmctsBoards.copyLink",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "2_copy@2"
+        },
+        {
+          "command": "hmctsBoards.card.copySummary",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "2_copy@3"
+        },
+        {
+          "command": "hmctsBoards.card.moveTo",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "3_edit@1"
+        },
+        {
+          "command": "hmctsBoards.card.assignMe",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "3_edit@2"
+        },
+        {
+          "command": "hmctsBoards.card.unassign",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "3_edit@3"
+        },
+        {
+          "command": "hmctsBoards.card.assignTo",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "3_edit@4"
+        },
+        {
+          "command": "hmctsBoards.card.setPoints",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "3_edit@5"
+        },
+        {
+          "command": "hmctsBoards.card.setPriority",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "3_edit@6"
+        },
+        {
+          "command": "hmctsBoards.card.addComment",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "3_edit@7"
+        },
+        {
+          "command": "hmctsBoards.card.createBranch",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "4_dev@1"
+        },
+        {
+          "command": "hmctsBoards.card.startWork",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "4_dev@2"
+        },
+        {
+          "command": "hmctsBoards.card.startWithClaude",
+          "when": "webviewSection == 'card' && (webviewId == 'hmctsBoards.board' || webviewId == 'hmctsBoards.backlog')",
+          "group": "4_dev@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "hmctsBoards.card.copyKey",
+          "when": "false"
+        },
+        {
+          "command": "hmctsBoards.card.copySummary",
+          "when": "false"
+        },
+        {
+          "command": "hmctsBoards.card.moveTo",
+          "when": "false"
+        },
+        {
+          "command": "hmctsBoards.card.assignMe",
+          "when": "false"
+        },
+        {
+          "command": "hmctsBoards.card.unassign",
+          "when": "false"
+        },
+        {
+          "command": "hmctsBoards.card.assignTo",
+          "when": "false"
+        },
+        {
+          "command": "hmctsBoards.card.setPoints",
+          "when": "false"
+        },
+        {
+          "command": "hmctsBoards.card.setPriority",
+          "when": "false"
+        },
+        {
+          "command": "hmctsBoards.card.addComment",
+          "when": "false"
+        },
+        {
+          "command": "hmctsBoards.card.createBranch",
+          "when": "false"
+        },
+        {
+          "command": "hmctsBoards.card.startWork",
+          "when": "false"
+        },
+        {
+          "command": "hmctsBoards.card.startWithClaude",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "HMCTS Boards",
+      "properties": {
+        "hmctsBoards.twgPath": {
+          "type": "string",
+          "default": "twg",
+          "markdownDescription": "Path to the Teamwork Graph CLI (`twg`)."
+        },
+        "hmctsBoards.site": {
+          "type": "string",
+          "default": "hmcts.atlassian.net",
+          "markdownDescription": "Site host name, used for links such as Open in Browser."
+        },
+        "hmctsBoards.boards": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "markdownDescription": "Boards shown under Boards in the sidebar, by board id or exact name. **Add Board...** appends to this list."
+        },
+        "hmctsBoards.pollSeconds": {
+          "type": "number",
+          "default": 45,
+          "minimum": 10,
+          "markdownDescription": "How often an open board looks for changed tickets. Paused while the board is hidden."
+        },
+        "hmctsBoards.claudeCommand": {
+          "type": "string",
+          "default": "hai",
+          "markdownDescription": "Command that starts Claude for **Start with Claude**, optionally with extra arguments. Split on whitespace; no shell quoting."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "test": "vitest run --coverage",
+    "package": "npm run build && node scripts/check-bundle.mjs && vsce package --no-dependencies --out hmcts-boards.vsix && node scripts/check-vsix.mjs",
+    "vscode:prepublish": "npm run build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@types/node": "^26.6.6",
+    "@types/vscode": "~1.90.0",
+    "@vitest/coverage-v8": "^5.1.1",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  },
+  "type": "module"
+}
