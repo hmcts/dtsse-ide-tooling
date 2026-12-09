@@ -1,6 +1,8 @@
 import { TwgError } from './errors';
 import { normaliseSite } from './site';
 
+export const CLI_EXECUTABLE = 'twg';
+
 export interface RunResult {
   stdout: string;
   stderr: string;
@@ -38,7 +40,7 @@ export interface TwgClient {
 
 export interface TwgClientOptions {
   runner: Runner;
-  twgPath?: () => string;
+  cliPath?: () => string;
   maxConcurrent?: number;
   refreshEveryMs?: number;
   timeoutMs?: number;
@@ -94,7 +96,7 @@ function isAuthFailure(error: NonNullable<Envelope['error']>): boolean {
 }
 
 export function createTwgClient(options: TwgClientOptions): TwgClient {
-  const twgPath = options.twgPath ?? (() => 'twg');
+  const cliPath = options.cliPath ?? (() => CLI_EXECUTABLE);
   const pool = new Semaphore(options.maxConcurrent ?? 4);
   const refreshEveryMs = options.refreshEveryMs ?? 5 * 60_000;
   const timeoutMs = options.timeoutMs ?? 60_000;
@@ -106,12 +108,12 @@ export function createTwgClient(options: TwgClientOptions): TwgClient {
 
   const exec = async (args: readonly string[]): Promise<RunResult> => {
     try {
-      return await options.runner(twgPath(), args, { timeoutMs });
+      return await options.runner(cliPath(), args, { timeoutMs });
     } catch (error) {
       if (error instanceof TwgError) throw error;
       const code = (error as NodeJS.ErrnoException).code;
       if (code === 'ENOENT')
-        throw new TwgError('missingCli', `The twg command was not found (${twgPath()}).`);
+        throw new TwgError('missingCli', `The twg command was not found (${cliPath()}).`);
       throw new TwgError('command', error instanceof Error ? error.message : String(error));
     }
   };

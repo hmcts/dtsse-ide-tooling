@@ -17,7 +17,7 @@ export class JiraService implements vscode.Disposable {
   private me: Promise<JiraUser | undefined> | undefined;
 
   constructor(readonly output: vscode.OutputChannel) {
-    this.client = createTwgClient({ runner: execRunner, twgPath: () => readSettings().twgPath });
+    this.client = createTwgClient({ runner: execRunner, cliPath: () => readSettings().cliPath });
     this.api = new JiraApi(this.client);
     this.auth = new Auth(this.client);
   }
