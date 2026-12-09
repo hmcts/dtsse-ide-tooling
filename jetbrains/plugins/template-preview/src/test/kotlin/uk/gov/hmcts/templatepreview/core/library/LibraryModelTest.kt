@@ -13,15 +13,23 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
-private val DOCX = "docx bytes".toByteArray()
+private const val REPOS_ACME_LETTERS_COMMITS_HEAD = "/repos/acme/letters/commits/HEAD"
+private const val BEARER_REVOKED = "Bearer revoked"
+private const val AUTHORIZATION = "authorization"
+private const val DOCX_BYTES = "docx bytes"
+private const val FORMS_A_DOCX = "forms/A.docx"
+private const val LETTERS = "letters"
+private const val ORDERS = "orders"
+
+private val DOCX = DOCX_BYTES.toByteArray()
 private val SHA = gitBlobSha(DOCX)
 private val V2 = "docx bytes, version two".toByteArray()
 private val SHA2 = gitBlobSha(V2)
 
-private fun repoRoutes(name: String, files: List<String> = listOf(blobEntry("forms/A.docx", SHA, DOCX.size), blobEntry("forms/sub/B.docx")), held: Gate? = null): Map<String, Route> =
+private fun repoRoutes(name: String, files: List<String> = listOf(blobEntry(FORMS_A_DOCX, SHA, DOCX.size), blobEntry("forms/sub/B.docx")), held: Gate? = null): Map<String, Route> =
     mapOf(
         "/repos/acme/$name/commits/HEAD" to {
-            held?.await()
+            assertTrue(held?.await() != false)
             response(200, "c1", mapOf("etag" to "\"c1\""))
         },
         "/repos/acme/$name/git/trees/c1?recursive=1" to { tree("t1", false, *files.toTypedArray()) },
@@ -91,7 +99,7 @@ class LibraryModelTest {
         settings = Json.parseToJsonElement(json)
     }
 
-    private fun view(http: FakeHttp = FakeHttp(repoRoutes("letters") + repoRoutes("orders"))): Pair<LibraryModel, FakeHttp> =
+    private fun view(http: FakeHttp = FakeHttp(repoRoutes(LETTERS) + repoRoutes(ORDERS))): Pair<LibraryModel, FakeHttp> =
         LibraryModel(storage, host, { settings }, { providers }, http, executor, executor, { now }) to http
 
     /** Checks now, then lists. */
@@ -184,7 +192,7 @@ class LibraryModelTest {
         assertEquals(ViewState.SIGNED_OUT, host.state)
         model.useToken("signed-in")
         assertEquals(ViewState.READY, host.state)
-        assertEquals("Bearer signed-in", http.calls[0].headers["authorization"])
+        assertEquals("Bearer signed-in", http.calls[0].headers[AUTHORIZATION])
     }
 
     @Test
@@ -194,7 +202,7 @@ class LibraryModelTest {
         val template = model.children(null)[1] as LibraryNode.TemplateFile
         model.open(template.library, template.template)
         val file = storage.resolve("libraries/acme/letters/default/forms/A.docx")
-        assertEquals("docx bytes", Files.readString(file))
+        assertEquals(DOCX_BYTES, Files.readString(file))
         assertEquals(listOf(file), host.opened.toList())
 
         val before = http.calls.size
@@ -215,7 +223,7 @@ class LibraryModelTest {
     fun `lists a library added while a check is running`() {
         async = true
         val held = Gate()
-        val (model, http) = view(FakeHttp(repoRoutes("letters", held = held) + repoRoutes("orders")))
+        val (model, http) = view(FakeHttp(repoRoutes(LETTERS, held = held) + repoRoutes(ORDERS)))
         model.children(null)
         awaitTrue("the first check to start") { http.count("/acme/letters/commits/") == 1 }
         setSettings("""[{"repo":"acme/letters","label":"Letters"},{"repo":"acme/orders","label":"Orders"}]""")
@@ -231,7 +239,7 @@ class LibraryModelTest {
     fun `doesn't bring back a library removed while its check was running`() {
         setSettings("""[{"repo":"acme/letters"},{"repo":"acme/orders"}]""")
         val held = Gate()
-        val (model, http) = view(FakeHttp(repoRoutes("letters", emptyList()) + repoRoutes("orders", held = held)))
+        val (model, http) = view(FakeHttp(repoRoutes(LETTERS, emptyList()) + repoRoutes(ORDERS, held = held)))
         val refresh = Thread { model.revalidate(true) }.also { it.start() }
         awaitTrue("orders' check to start") { http.count("/acme/orders/commits/") == 1 }
         setSettings("""[{"repo":"acme/letters"}]""")
@@ -245,26 +253,26 @@ class LibraryModelTest {
     @Test
     fun `falls back to the GitHub CLI's token when GitHub rejects the saved one`() {
         providers = listOf(TokenProvider(TokenSource.SAVED) { "revoked" }, TokenProvider(TokenSource.GH) { "cli" })
-        val routes = repoRoutes("letters").toMutableMap<String, Route>()
-        routes["/repos/acme/letters/commits/HEAD"] = { call ->
-            if (call.headers["authorization"] == "Bearer revoked") unauthorized() else response(200, "c1", mapOf("etag" to "\"c1\""))
+        val routes = repoRoutes(LETTERS).toMutableMap<String, Route>()
+        routes[REPOS_ACME_LETTERS_COMMITS_HEAD] = { call ->
+            if (call.headers[AUTHORIZATION] == BEARER_REVOKED) unauthorized() else response(200, "c1", mapOf("etag" to "\"c1\""))
         }
         val (model, http) = view(FakeHttp(routes))
         settle(model)
         assertEquals(ViewState.READY, host.state)
         assertEquals(emptyList<String>(), host.errors.toList())
         model.revalidate(true)
-        assertEquals(1, http.calls.count { it.headers["authorization"] == "Bearer revoked" })
-        assertEquals("Bearer cli", http.calls.last().headers["authorization"])
+        assertEquals(1, http.calls.count { it.headers[AUTHORIZATION] == BEARER_REVOKED })
+        assertEquals("Bearer cli", http.calls.last().headers[AUTHORIZATION])
     }
 
     @Test
     fun `asks the user to sign in once both tokens are rejected, without retrying them`() {
         providers = listOf(TokenProvider(TokenSource.SAVED) { "revoked" }, TokenProvider(TokenSource.GH) { "also-revoked" })
-        val (model, http) = view(FakeHttp(mapOf("/repos/acme/letters/commits/HEAD" to { unauthorized() })))
+        val (model, http) = view(FakeHttp(mapOf(REPOS_ACME_LETTERS_COMMITS_HEAD to { unauthorized() })))
         settle(model)
         assertEquals(ViewState.SIGNED_OUT, host.state)
-        assertEquals(listOf("Bearer revoked", "Bearer also-revoked"), http.calls.map { it.headers["authorization"] })
+        assertEquals(listOf(BEARER_REVOKED, "Bearer also-revoked"), http.calls.map { it.headers[AUTHORIZATION] })
         model.revalidate(true)
         assertEquals(2, http.calls.size)
         assertTrue(Regex("Sign in to GitHub").containsMatchIn(host.signIns.joinToString("\n")))
@@ -296,12 +304,12 @@ class LibraryModelTest {
         val http =
             FakeHttp(
                 mapOf(
-                    "/repos/acme/letters/commits/HEAD" to { call ->
-                        held?.await()
+                    REPOS_ACME_LETTERS_COMMITS_HEAD to { call ->
+                        assertTrue(held?.await() != false)
                         if (call.headers["if-none-match"] == "\"$sha\"") response(304) else response(200, sha, mapOf("etag" to "\"$sha\""))
                     },
-                    "/repos/acme/letters/git/trees/c1?recursive=1" to { tree("t1", false, blobEntry("forms/A.docx", SHA, DOCX.size)) },
-                    "/repos/acme/letters/git/trees/c2?recursive=1" to { tree("t2", false, blobEntry("forms/A.docx", SHA2, V2.size)) },
+                    "/repos/acme/letters/git/trees/c1?recursive=1" to { tree("t1", false, blobEntry(FORMS_A_DOCX, SHA, DOCX.size)) },
+                    "/repos/acme/letters/git/trees/c2?recursive=1" to { tree("t2", false, blobEntry(FORMS_A_DOCX, SHA2, V2.size)) },
                     "/repos/acme/letters/git/blobs/$SHA" to { bytesResponse(DOCX) },
                     "/repos/acme/letters/git/blobs/$SHA2" to { bytesResponse(V2) },
                 ),
@@ -328,7 +336,7 @@ class LibraryModelTest {
         val held = Gate().also { opened.moving.held = it }
         opened.model.open(opened.template.library, opened.template.template)
         assertEquals(2, host.opened.size)
-        assertEquals("docx bytes", Files.readString(opened.file))
+        assertEquals(DOCX_BYTES, Files.readString(opened.file))
         held.open()
         awaitTrue("the newer version") { Files.readString(opened.file) == "docx bytes, version two" }
         awaitTrue("the update notice") { host.updated.toList() == listOf(opened.file) }
@@ -343,7 +351,7 @@ class LibraryModelTest {
         awaitTrue("the recheck") { opened.moving.http.calls.size == before + 1 }
         Thread.sleep(100)
         assertEquals(
-            listOf("/repos/acme/letters/commits/HEAD" to "\"c1\""),
+            listOf(REPOS_ACME_LETTERS_COMMITS_HEAD to "\"c1\""),
             opened.moving.http.calls.drop(before).map { it.pathAndQuery to it.headers["if-none-match"] },
         )
     }
@@ -353,7 +361,7 @@ class LibraryModelTest {
         async = true
         val entered = Gate()
         val stuck = Gate()
-        providers = listOf(TokenProvider(TokenSource.SAVED) { entered.open(); stuck.await(); "tok" })
+        providers = listOf(TokenProvider(TokenSource.SAVED) { entered.open(); assertTrue(stuck.await()); "tok" })
         val (model, _) = view()
         pool.execute { model.revalidate(true) }
         assertTrue(entered.await())

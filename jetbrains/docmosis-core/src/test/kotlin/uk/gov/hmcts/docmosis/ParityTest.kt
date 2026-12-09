@@ -18,6 +18,11 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
 
+private const val CS_A = "<<cs_a>>"
+private const val ES = "<<es_>>"
+private const val ES_A = "<<es_a>>"
+private const val WORD_DOCUMENT_XML = "word/document.xml"
+
 /**
  * Runs the Node library and the Kotlin port over the same .docx files and compares readTemplate, templateInstructions
  * and inferSchema. The repo commits no .docx, so the corpus is the fixtures the ported tests build (packed by Node and by java.util.zip
@@ -44,19 +49,19 @@ class ParityTest {
             """<w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx><w:txbxContent><w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr><w:r>${t("<<x>>")}</w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>"""
         val bodies =
             linkedMapOf(
-                "main" to mapOf("word/document.xml" to DOCUMENT, "word/header1.xml" to HEADER),
-                "broken" to mapOf("word/document.xml" to doc(p("<<cs_a>>"), p("<<cs_b>>"), p("<<es_a>>"), p("<<rs_open>>"), p("<<x"))),
+                "main" to mapOf(WORD_DOCUMENT_XML to DOCUMENT, "word/header1.xml" to HEADER),
+                "broken" to mapOf(WORD_DOCUMENT_XML to doc(p(CS_A), p("<<cs_b>>"), p(ES_A), p("<<rs_open>>"), p("<<x"))),
                 "rpr-plain" to mapOf("word/document.xml" to doc("<w:p>${run("", "<<case")}${run("""<w:rPr><w:lang w:val="en-GB"/><w:noProof/></w:rPr>""", "Ref>>")}</w:p>")),
                 "rpr-bold" to mapOf("word/document.xml" to doc("<w:p>${run("", "<<case")}${run("<w:rPr><w:b/></w:rPr>", "Ref>>")}</w:p>")),
-                "crossed" to mapOf("word/document.xml" to doc(p("<<cs_a>>"), p("<<cs_a>>"), p("<<cs_b>>"), p("<<es_a>>"), p("<<es_a>>"))),
-                "rows" to mapOf("word/document.xml" to doc(tbl(row("<<rr_items>><<name>>", "<<price>><<er_>>")), tbl(row("<<cr_a>>", "<<cr_b>>"), row("<<er_>>", ""), row("<<er_>>", "")), tbl(row("<<cs_flag>><<a>>", "<<es_>>"), row("<<rs_items>>", "<<es_>>")))),
+                "crossed" to mapOf(WORD_DOCUMENT_XML to doc(p(CS_A), p(CS_A), p("<<cs_b>>"), p(ES_A), p(ES_A))),
+                "rows" to mapOf(WORD_DOCUMENT_XML to doc(tbl(row("<<rr_items>><<name>>", "<<price>><<er_>>")), tbl(row("<<cr_a>>", "<<cr_b>>"), row("<<er_>>", ""), row("<<er_>>", "")), tbl(row("<<cs_flag>><<a>>", ES), row("<<rs_items>>", ES)))),
                 "textbox" to mapOf("word/document.xml" to doc("<w:p><w:r>${t("A")}$box${t("<<y>>")}</w:r></w:p>")),
                 "tabs" to mapOf("word/document.xml" to doc("""<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr><w:r><w:t>a</w:t><w:tab/><w:t>b &amp; &#x41;&#66;</w:t></w:r></w:p>""")),
-                "schema-a" to mapOf("word/document.xml" to doc(*listOf("<<cs_isEngland>>", "<<claimant.name>>", "<<{dateFormat(issueDate,'d MMMM yyyy','yyyy-MM-dd')}>>", "<<es_>>", "<<rs_items>>", "<<label>>", "<<es_>>").map(::p).toTypedArray())),
-                "schema-scopes" to mapOf("word/document.xml" to doc(*listOf("<<rs_parties>>", "<<name>> <<\$root.caseRef>> <<\$parent.court.name>> <<\$this.role>>", "<<es_>>").map(::p).toTypedArray())),
+                "schema-a" to mapOf(WORD_DOCUMENT_XML to doc(*listOf("<<cs_isEngland>>", "<<claimant.name>>", "<<{dateFormat(issueDate,'d MMMM yyyy','yyyy-MM-dd')}>>", ES, "<<rs_items>>", "<<label>>", ES).map(::p).toTypedArray())),
+                "schema-scopes" to mapOf(WORD_DOCUMENT_XML to doc(*listOf("<<rs_parties>>", "<<name>> <<\$root.caseRef>> <<\$parent.court.name>> <<\$this.role>>", ES).map(::p).toTypedArray())),
                 "numbered-parts" to
                     mapOf(
-                        "word/document.xml" to doc(p("<<a>>")),
+                        WORD_DOCUMENT_XML to doc(p("<<a>>")),
                         "word/header10.xml" to doc(p("<<h10>>")),
                         "word/header2.xml" to doc(p("<<h2>>")),
                         "word/footer1.xml" to doc(p("<<f1>>")),

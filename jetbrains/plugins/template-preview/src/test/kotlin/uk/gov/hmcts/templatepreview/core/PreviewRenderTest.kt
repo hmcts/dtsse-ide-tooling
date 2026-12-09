@@ -20,7 +20,16 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 
-private val PDF = "%PDF-fake".toByteArray()
+private const val PDF_FAKE = "%PDF-fake"
+private const val HTML_SIGN_IN_HTML = "<html>sign in</html>"
+private const val A_X_DOCX = "A/X.docx"
+private const val RESULT_2 = "result 2"
+private const val RESULT_2_B = "result 2 B"
+private const val START_1 = "start 1"
+private const val START_3 = "start 3"
+private const val START_4 = "start 4"
+
+private val PDF = PDF_FAKE.toByteArray()
 
 /** A transport that records the request and answers with a PDF, or whatever the handler returns. */
 class FakeTransport(private val handler: (RenderRequest) -> RenderResponse = { RenderResponse(200, "application/pdf", PDF) }) : RenderTransport {
@@ -46,8 +55,8 @@ class PreviewRenderTest {
     fun `posts the template and data to the service and writes the PDF`() {
         val transport = FakeTransport()
         val result = render(template(), transport)
-        assertEquals("%PDF-fake", Files.readString(result.pdfPath))
-        assertEquals("%PDF-fake", String(result.bytes))
+        assertEquals(PDF_FAKE, Files.readString(result.pdfPath))
+        assertEquals(PDF_FAKE, String(result.bytes))
         assertTrue(transport.calls[0].url.endsWith("/api/render"))
         assertEquals("""{"a":1}""", transport.calls[0].part("data").text)
         assertEquals("pdf", transport.calls[0].part("outputFormat").text)
@@ -88,11 +97,11 @@ class PreviewRenderTest {
 
     @Test
     fun `explains a 200 response that is not a PDF, with the start of what came back`() {
-        val transport = FakeTransport { RenderResponse(200, "text/html", "<html>sign in</html>".toByteArray()) }
+        val transport = FakeTransport { RenderResponse(200, "text/html", HTML_SIGN_IN_HTML.toByteArray()) }
         val error = assertThrows(RenderFailure::class.java) { render(template(), transport) }
         assertTrue(error.message!!.contains("the response is not a pdf (HTTP 200, content-type text/html)"))
-        assertTrue(error.message!!.contains("<html>sign in</html>"))
-        assertEquals(listOf("<html>sign in</html>"), error.lines)
+        assertTrue(error.message!!.contains(HTML_SIGN_IN_HTML))
+        assertEquals(listOf(HTML_SIGN_IN_HTML), error.lines)
     }
 
     @Test
@@ -106,12 +115,12 @@ class PreviewRenderTest {
     fun `keeps the files of templates with the same name in different folders apart`() {
         Files.createDirectories(tmp.resolve("A"))
         Files.createDirectories(tmp.resolve("B"))
-        Files.writeString(tmp.resolve("A/X.docx"), "a")
+        Files.writeString(tmp.resolve(A_X_DOCX), "a")
         Files.writeString(tmp.resolve("B/X.docx"), "b")
-        val a = render(tmp.resolve("A/X.docx"), FakeTransport())
+        val a = render(tmp.resolve(A_X_DOCX), FakeTransport())
         val b = render(tmp.resolve("B/X.docx"), FakeTransport())
         assertNotEquals(a.pdfPath, b.pdfPath)
-        assertTrue(Regex("X-[0-9a-f]{8}").matches(renderStem(tmp.resolve("A/X.docx"))))
+        assertTrue(Regex("X-[0-9a-f]{8}").matches(renderStem(tmp.resolve(A_X_DOCX))))
     }
 
     @Test
@@ -123,10 +132,10 @@ class PreviewRenderTest {
                 started.countDown()
                 val released = CountDownLatch(1)
                 signal.onCancel { released.countDown() }
-                released.await(5, TimeUnit.SECONDS)
+                assertTrue(released.await(5, TimeUnit.SECONDS))
                 throw RenderCancelled()
             }
-        val canceller = Thread { started.await(); signal.cancel() }.also { it.start() }
+        val canceller = Thread { assertTrue(started.await(5, TimeUnit.SECONDS)); signal.cancel() }.also { it.start() }
         assertThrows(RenderAbortedError::class.java) { render(template(), transport, signal = signal) }
         canceller.join()
     }
@@ -153,8 +162,8 @@ class LatestRendererTest {
                     override fun run(request: String, seq: Int, signal: CancellationSignal): String {
                         signals[seq] = signal
                         val gate = releases.computeIfAbsent(seq) { CountDownLatch(1) }
-                        gate.await(5, TimeUnit.SECONDS)
-                        if (seq in failing) throw IllegalStateException("boom")
+                        assertTrue(gate.await(5, TimeUnit.SECONDS))
+                        check(seq !in failing) { "boom" }
                         return results[seq] ?: request.uppercase()
                     }
 
@@ -190,24 +199,24 @@ class LatestRendererTest {
     fun `delivers a result when nothing newer was requested`() {
         val h = Harness()
         h.renderer.request("a")
-        h.await("start") { "start 1" in h.events }
+        h.await("start") { START_1 in h.events }
         h.release(1)
         h.await("result") { "result 1 A" in h.events }
-        assertEquals(listOf("start 1", "result 1 A"), h.events)
+        assertEquals(listOf(START_1, "result 1 A"), h.events)
     }
 
     @Test
     fun `drops the stale result and runs only the newest waiting request`() {
         val h = Harness()
         h.renderer.request("a")
-        h.await("start 1") { "start 1" in h.events }
+        h.await(START_1) { START_1 in h.events }
         h.renderer.request("b")
         h.renderer.request("c")
         h.release(1)
-        h.await("start 3") { "start 3" in h.events }
+        h.await(START_3) { START_3 in h.events }
         h.release(3)
         h.await("result 3") { "result 3 C" in h.events }
-        assertEquals(listOf("start 1", "start 3", "result 3 C"), h.events)
+        assertEquals(listOf(START_1, START_3, "result 3 C"), h.events)
         assertTrue(!h.releases.containsKey(2))
     }
 
@@ -219,28 +228,28 @@ class LatestRendererTest {
         h.renderer.request("b")
         h.release(1)
         h.release(2)
-        h.await("result 2") { h.events.any { it.startsWith("result 2") } }
-        assertEquals(listOf("result 2 B"), h.events.filter { it.startsWith("result") || it.startsWith("error") })
+        h.await(RESULT_2) { h.events.any { it.startsWith(RESULT_2) } }
+        assertEquals(listOf(RESULT_2_B), h.events.filter { it.startsWith("result") || it.startsWith("error") })
     }
 
     @Test
     fun `cancel drops the running request and the waiting one, and aborts the running one`() {
         val h = Harness()
         h.renderer.request("a")
-        h.await("start 1") { "start 1" in h.events }
+        h.await(START_1) { START_1 in h.events }
         h.renderer.request("b")
         h.renderer.cancel()
         assertTrue(h.signals.getValue(1).isCancelled)
         h.release(1)
         h.settle()
-        assertEquals(listOf("start 1"), h.events)
+        assertEquals(listOf(START_1), h.events)
         assertTrue(!h.releases.containsKey(2))
 
         h.renderer.request("c")
-        h.await("start 4") { "start 4" in h.events }
+        h.await(START_4) { START_4 in h.events }
         h.release(4)
         h.await("result 4") { "result 4 C" in h.events }
-        assertEquals(listOf("start 1", "start 4", "result 4 C"), h.events)
+        assertEquals(listOf(START_1, START_4, "result 4 C"), h.events)
     }
 
     @Test
@@ -248,11 +257,11 @@ class LatestRendererTest {
         val h = Harness()
         h.failing.add(1)
         h.renderer.request("a")
-        h.await("start 1") { "start 1" in h.events }
+        h.await(START_1) { START_1 in h.events }
         h.renderer.cancel()
         h.release(1)
         h.settle()
-        assertEquals(listOf("start 1"), h.events)
+        assertEquals(listOf(START_1), h.events)
     }
 
     @Test
@@ -264,7 +273,7 @@ class LatestRendererTest {
         h.renderer.request("a")
         h.await("error 1") { "error 1 boom" in h.events }
         h.renderer.request("b")
-        h.await("result 2") { "result 2 B" in h.events }
-        assertEquals(listOf("start 1", "error 1 boom", "start 2", "result 2 B"), h.events)
+        h.await(RESULT_2) { RESULT_2_B in h.events }
+        assertEquals(listOf(START_1, "error 1 boom", "start 2", RESULT_2_B), h.events)
     }
 }

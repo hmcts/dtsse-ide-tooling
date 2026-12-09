@@ -8,6 +8,8 @@ import java.nio.file.Path
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+private const val ES = "<<es_>>"
+
 /** The schema tests that start from a .docx; they belong with SchemaTest in schema.test.mjs. */
 class SchemaDocxTest {
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -31,7 +33,7 @@ class SchemaDocxTest {
 
     @Test
     fun `inferSchema reads the schema from a template`(@TempDir dir: Path) {
-        val file = docxOf(dir, listOf("<<cs_isEngland>>", "<<name>>", "<<es_>>"))
+        val file = docxOf(dir, listOf("<<cs_isEngland>>", "<<name>>", ES))
         val template = Docx.readTemplate(file)
         val result = inferSchema(Docx.templateInstructions(template), refs = false)
         assertEquals("boolean", result.root.properties.getValue("isEngland").kind)
@@ -49,7 +51,7 @@ class SchemaDocxTest {
 
     @Test
     fun `scope prefixes work end to end from a docx`(@TempDir dir: Path) {
-        val file = docxOf(dir, listOf("<<rs_parties>>", "<<name>> <<\$root.caseRef>> <<\$parent.court.name>> <<\$this.role>>", "<<es_>>"))
+        val file = docxOf(dir, listOf("<<rs_parties>>", "<<name>> <<\$root.caseRef>> <<\$parent.court.name>> <<\$this.role>>", ES))
         val properties = inferSchema(Docx.templateInstructions(Docx.readTemplate(file)), refs = false).root.properties
         assertEquals(listOf("caseRef", "court", "parties"), properties.keys.sorted())
         assertEquals(listOf("name", "role"), (properties.getValue("parties") as ArraySchema).item.properties.keys.sorted())
@@ -66,7 +68,7 @@ class SchemaDocxTest {
 
     @Test
     fun `refs false skips the instruction index, and templateInstructions flattens every part`(@TempDir dir: Path) {
-        val file = docxOf(dir, listOf("<<a>>", "<<rs_rows>>", "<<b>>", "<<es_>>"))
+        val file = docxOf(dir, listOf("<<a>>", "<<rs_rows>>", "<<b>>", ES))
         val nodes = Docx.templateInstructions(Docx.readTemplate(file))
         assertEquals(listOf("a", "rs_rows"), nodes.map { it.text })
     }

@@ -6,6 +6,9 @@ import java.nio.file.Path
 import java.util.IdentityHashMap
 import java.util.regex.Pattern
 
+private const val COMMENT = "comment"
+private const val FIELD = "field"
+
 class DocxError(message: String, val exitCode: Int = 2, val details: List<String>? = null) : Exception(message)
 
 data class TemplatePart(val name: String, val xml: String)
@@ -62,19 +65,27 @@ object Docx {
 
     private fun partOrder(n: String): Int = if (n == "word/document.xml") 0 else if (n.contains("header")) 1 else 2
 
+    private fun digitRunEnd(s: String, from: Int): Int {
+        var end = from
+        while (end < s.length && s[end].isDigit()) end++
+        return end
+    }
+
+    private fun compareDigitRuns(a: String, b: String): Int {
+        val x = a.trimStart('0')
+        val y = b.trimStart('0')
+        return if (x.length != y.length) x.length.compareTo(y.length) else x.compareTo(y)
+    }
+
     /** Orders names as `localeCompare` with numeric collation does: runs of digits by value. */
     private fun numericCompare(a: String, b: String): Int {
         var i = 0
         var j = 0
         while (i < a.length && j < b.length) {
             if (a[i].isDigit() && b[j].isDigit()) {
-                var ie = i
-                while (ie < a.length && a[ie].isDigit()) ie++
-                var je = j
-                while (je < b.length && b[je].isDigit()) je++
-                val x = a.substring(i, ie).trimStart('0')
-                val y = b.substring(j, je).trimStart('0')
-                val c = if (x.length != y.length) x.length.compareTo(y.length) else x.compareTo(y)
+                val ie = digitRunEnd(a, i)
+                val je = digitRunEnd(b, j)
+                val c = compareDigitRuns(a.substring(i, ie), b.substring(j, je))
                 if (c != 0) return c
                 i = ie
                 j = je
@@ -187,16 +198,26 @@ object Docx {
 
     private fun isNameChar(c: Char): Boolean = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_' || c == ':' || c == '.' || c == '-'
 
-    /** A tag at [pos] (which holds `<`): a name, then attributes with quoted values, up to the first unquoted `>`. */
-    private fun tagAt(xml: String, pos: Int, firstChar: (Char) -> Boolean): TagMatch? {
+    private class TagHead(val close: Boolean, val name: String, val attrsEnd: Int)
+
+    /** The closing slash and name of the tag at [pos] (which holds `<`), null when no name starts there. */
+    private fun tagHead(xml: String, pos: Int, firstChar: (Char) -> Boolean): TagHead? {
         var p = pos + 1
         val close = p < xml.length && xml[p] == '/'
         if (close) p++
         val nameStart = p
         if (p >= xml.length || !firstChar(xml[p])) return null
         while (p < xml.length && isNameChar(xml[p])) p++
-        val name = xml.substring(nameStart, p)
-        val attrsStart = p
+        return TagHead(close, xml.substring(nameStart, p), p)
+    }
+
+    /** A tag at [pos] (which holds `<`): a name, then attributes with quoted values, up to the first unquoted `>`. */
+    private fun tagAt(xml: String, pos: Int, firstChar: (Char) -> Boolean): TagMatch? {
+        val head = tagHead(xml, pos, firstChar) ?: return null
+        val close = head.close
+        val name = head.name
+        val attrsStart = head.attrsEnd
+        var p = attrsStart
         while (p < xml.length) {
             val ch = xml[p]
             if (ch == '/' && p + 1 < xml.length && xml[p + 1] == '>') return TagMatch(close, name, attrsStart, p, true, p + 2)
@@ -218,140 +239,158 @@ object Docx {
      * Builds the body as a tree of tables, rows, cells and paragraphs. Each paragraph keeps its text, the run each
      * character came from, and where non-run elements interrupt it.
      */
-    private fun parsePart(xml: String): ParsedPart {
-        val root = Body()
-        val containers = ArrayList<Container>().apply { add(root) }
-        val tables = ArrayList<Table>()
-        val paras = ArrayList<Para>()
-        var pCount = 0
-        var tCount = 0
-        var para: Para? = null
-        var run: Run? = null
-        var inText = false
-        var skipDepth = 0
-        var tabsDepth = 0
-        // A paragraph can sit inside a run (a text box in a w:drawing), so opening one saves the outer paragraph and run, and closing it restores them.
-        val paraStack = ArrayList<Triple<Para?, Run?, Boolean>>()
+    private fun parsePart(xml: String): ParsedPart = PartParser(xml).parse()
 
-        fun top(): Container = containers.last()
-        fun tablePath(): List<CellRef> = tables.map { CellRef(it.n, it.rowCount, it.cellCount) }
-        fun pop() {
+    private class PartParser(private val xml: String) {
+        private val root = Body()
+        private val containers = ArrayList<Container>().apply { add(root) }
+        private val tables = ArrayList<Table>()
+        private val paras = ArrayList<Para>()
+        private var pCount = 0
+        private var tCount = 0
+        private var para: Para? = null
+        private var run: Run? = null
+        private var inText = false
+        private var skipDepth = 0
+        private var tabsDepth = 0
+
+        // A paragraph can sit inside a run (a text box in a w:drawing), so opening one saves the outer paragraph and run, and closing it restores them.
+        private val paraStack = ArrayList<Triple<Para?, Run?, Boolean>>()
+
+        fun parse(): ParsedPart {
+            var pos = 0
+            while (pos < xml.length) {
+                pos = if (xml[pos] != '<') readText(pos) else readMarkup(pos)
+            }
+            return ParsedPart(root, paras)
+        }
+
+        private fun top(): Container = containers.last()
+
+        private fun tablePath(): List<CellRef> = tables.map { CellRef(it.n, it.rowCount, it.cellCount) }
+
+        private fun pop() {
             if (containers.size > 1) containers.removeAt(containers.size - 1)
         }
 
-        var pos = 0
-        val len = xml.length
-        while (pos < len) {
-            if (xml[pos] != '<') {
-                var e = xml.indexOf('<', pos)
-                if (e < 0) e = len
-                if (skipDepth == 0 && para != null && inText && run != null) para.addText(decode(xml.substring(pos, e)), run, pos)
-                pos = e
-                continue
-            }
-            if (xml.startsWith("<!--", pos)) {
-                val e = xml.indexOf("-->", pos + 4)
-                if (e >= 0) {
-                    pos = e + 3
-                    continue
+        private fun readText(pos: Int): Int {
+            var e = xml.indexOf('<', pos)
+            if (e < 0) e = xml.length
+            val p = para
+            val r = run
+            if (skipDepth == 0 && p != null && inText && r != null) p.addText(decode(xml.substring(pos, e)), r, pos)
+            return e
+        }
+
+        /** Handles the tag at [pos] and returns where scanning resumes. */
+        private fun readMarkup(pos: Int): Int {
+            skipComment(pos)?.let { return it }
+            val tag = tagAt(xml, pos) { isNameChar(it) } ?: return pos + 1
+            handleTag(tag, pos)
+            return tag.end
+        }
+
+        /** The position after a comment or processing instruction at [pos], null when there is none or it is unterminated. */
+        private fun skipComment(pos: Int): Int? {
+            val (opening, terminator) =
+                when {
+                    xml.startsWith("<!--", pos) -> "<!--" to "-->"
+                    xml.startsWith("<?", pos) -> "<?" to "?>"
+                    else -> return null
                 }
-            } else if (xml.startsWith("<?", pos)) {
-                val e = xml.indexOf("?>", pos + 2)
-                if (e >= 0) {
-                    pos = e + 2
-                    continue
-                }
-            }
-            val tag = tagAt(xml, pos) { isNameChar(it) }
-            if (tag == null) {
-                pos++
-                continue
-            }
-            val index = pos
-            val tokEnd = tag.end
-            pos = tokEnd
+            val e = xml.indexOf(terminator, pos + opening.length)
+            return if (e >= 0) e + terminator.length else null
+        }
+
+        private fun handleTag(tag: TagMatch, index: Int) {
             val name = tag.name
-            val close = tag.close
-            val selfClose = tag.selfClose
-
             if (skipDepth > 0) {
-                if (name == "mc:Fallback") skipDepth += if (close) -1 else if (selfClose) 0 else 1
-                continue
+                if (name == "mc:Fallback") skipDepth += if (tag.close) -1 else if (tag.selfClose) 0 else 1
+                return
             }
-            if (name == "mc:Fallback" && !close && !selfClose) {
+            if (name == "mc:Fallback" && !tag.close && !tag.selfClose) {
                 skipDepth = 1
-                continue
+                return
             }
+            if (tag.close) closeTag(name) else openTag(name, tag.selfClose, index)
+        }
 
-            if (close) {
-                when (name) {
-                    "w:tbl" -> {
-                        if (tables.isNotEmpty()) tables.removeAt(tables.size - 1)
-                        pop()
-                    }
-                    "w:tr", "w:tc" -> pop()
-                    "w:p" -> {
-                        val outer = if (paraStack.isEmpty()) null else paraStack.removeAt(paraStack.size - 1)
-                        para = outer?.first
-                        run = outer?.second
-                        inText = outer?.third ?: false
-                        pop()
-                    }
-                    "w:tabs" -> tabsDepth = maxOf(0, tabsDepth - 1)
-                    "w:r" -> run = null
-                    "w:t" -> inText = false
-                }
-                continue
-            }
-
+        private fun closeTag(name: String) {
             when (name) {
                 "w:tbl" -> {
-                    if (selfClose) continue
-                    val t = Table(++tCount)
-                    top().add(t)
-                    tables.add(t)
-                    containers.add(t)
+                    if (tables.isNotEmpty()) tables.removeAt(tables.size - 1)
+                    pop()
                 }
-                "w:tr" -> {
-                    if (selfClose) continue
-                    val t = tables.last()
-                    t.rowCount += 1
-                    t.cellCount = 0
-                    val r = Row(t.rowCount)
-                    t.rows.add(r)
-                    containers.add(r)
-                }
-                "w:tc" -> {
-                    if (selfClose) continue
-                    val t = tables.last()
-                    t.cellCount += 1
-                    val c = Cell(t.cellCount)
-                    (top() as? Row ?: throw IllegalStateException("cell outside a row")).cells.add(c)
-                    containers.add(c)
-                }
+                "w:tr", "w:tc" -> pop()
                 "w:p" -> {
-                    val p = Para(++pCount, tablePath())
-                    top().add(p)
-                    paras.add(p)
-                    if (selfClose) continue
-                    paraStack.add(Triple(para, run, inText))
-                    para = p
-                    run = null
-                    inText = false
-                    containers.add(p)
+                    val outer = if (paraStack.isEmpty()) null else paraStack.removeAt(paraStack.size - 1)
+                    para = outer?.first
+                    run = outer?.second
+                    inText = outer?.third ?: false
+                    pop()
                 }
-                "w:r" -> {
-                    if (para == null || selfClose) continue
-                    run = Run(para.runCount++)
-                }
-                "w:t" -> if (!selfClose) inText = true
-                "w:tabs" -> if (!selfClose) tabsDepth += 1
-                "w:tab" -> if (run != null && para != null && tabsDepth == 0) para.addText("\t", run, index)
-                "w:br", "w:cr" -> if (run != null && para != null) para.addText("\n", run, index)
-                "w:noBreakHyphen" -> if (run != null && para != null) para.addText("-", run, index)
+                "w:tabs" -> tabsDepth = maxOf(0, tabsDepth - 1)
+                "w:r" -> run = null
+                "w:t" -> inText = false
             }
         }
-        return ParsedPart(root, paras)
+
+        private fun openTag(name: String, selfClose: Boolean, index: Int) {
+            when (name) {
+                "w:tbl" -> if (!selfClose) openTable()
+                "w:tr" -> if (!selfClose) openRow()
+                "w:tc" -> if (!selfClose) openCell()
+                "w:p" -> openParagraph(selfClose)
+                "w:r" -> para?.let { p -> if (!selfClose) run = Run(p.runCount++) }
+                "w:t" -> if (!selfClose) inText = true
+                "w:tabs" -> if (!selfClose) tabsDepth += 1
+                "w:tab" -> if (tabsDepth == 0) addText("\t", index)
+                "w:br", "w:cr" -> addText("\n", index)
+                "w:noBreakHyphen" -> addText("-", index)
+            }
+        }
+
+        private fun addText(s: String, at: Int) {
+            val p = para
+            val r = run
+            if (p != null && r != null) p.addText(s, r, at)
+        }
+
+        private fun openTable() {
+            val t = Table(++tCount)
+            top().add(t)
+            tables.add(t)
+            containers.add(t)
+        }
+
+        private fun openRow() {
+            val t = tables.last()
+            t.rowCount += 1
+            t.cellCount = 0
+            val r = Row(t.rowCount)
+            t.rows.add(r)
+            containers.add(r)
+        }
+
+        private fun openCell() {
+            val t = tables.last()
+            t.cellCount += 1
+            val c = Cell(t.cellCount)
+            (top() as? Row ?: throw IllegalStateException("cell outside a row")).cells.add(c)
+            containers.add(c)
+        }
+
+        private fun openParagraph(selfClose: Boolean) {
+            val p = Para(++pCount, tablePath())
+            top().add(p)
+            paras.add(p)
+            if (selfClose) return
+            paraStack.add(Triple(para, run, inText))
+            para = p
+            run = null
+            inText = false
+            containers.add(p)
+        }
     }
 
     private fun locate(p: Para): String {
@@ -372,11 +411,11 @@ object Docx {
         val b = jsTrim(body)
         KEYWORD.find(b)?.let { return Kind(it.groupValues[1], it.groupValues[2]) }
         if (ELSE_TAG.containsMatchIn(b)) return Kind("else", b.substring(minOf(5, b.length)))
-        if (b.startsWith("/*")) return Kind("comment")
-        if (b.startsWith("$")) return Kind("field", sub = "variable")
-        if (b.startsWith("{")) return Kind("field", sub = "expression")
-        PREFIXED.find(b)?.let { return Kind("field", sub = it.groupValues[1]) }
-        return Kind("field", sub = "")
+        if (b.startsWith("/*")) return Kind(COMMENT)
+        if (b.startsWith("$")) return Kind(FIELD, sub = "variable")
+        if (b.startsWith("{")) return Kind(FIELD, sub = "expression")
+        PREFIXED.find(b)?.let { return Kind(FIELD, sub = it.groupValues[1]) }
+        return Kind(FIELD, sub = "")
     }
 
     private val STARTS = setOf("cs", "cr", "rs", "rr")
@@ -399,6 +438,12 @@ object Docx {
         var end: Ins? = null
     }
 
+    /** Where the `>>` closing the instruction opened at [open] starts, or -1; a comment instruction ends at its first star-slash-then-`>>`. */
+    private fun instructionClose(t: String, open: Int, comment: Boolean): Int {
+        val commentEnd = if (comment) t.indexOf("*/>>", open) else -1
+        return if (comment && commentEnd >= 0) commentEnd + 2 else t.indexOf(">>", open + 2)
+    }
+
     private fun instructionsOf(part: TemplatePart): List<Ins> {
         val paras = parsePart(part.xml).paras
         val found = ArrayList<Ins>()
@@ -407,8 +452,7 @@ object Docx {
             var i = t.indexOf("<<")
             while (i >= 0) {
                 val comment = t.startsWith("<</*", i)
-                val commentEnd = if (comment) t.indexOf("*/>>", i) else -1
-                val close = if (comment && commentEnd >= 0) commentEnd + 2 else t.indexOf(">>", i + 2)
+                val close = instructionClose(t, i, comment)
                 val next = t.indexOf("<<", i + 2)
                 if (close < 0 || (next in 0 until close && !comment)) {
                     i = next
@@ -432,35 +476,36 @@ object Docx {
         for (ins in found) {
             ins.path = stack.map { if (it.inElse) "${it.text}$ELSE_MARK" else it.text }
             ins.depth = stack.size
-            if (ins.kind in STARTS) {
-                stack.add(ins)
-                continue
+            when (ins.kind) {
+                in STARTS -> stack.add(ins)
+                "else" -> markElse(stack, ins)
+                "es", "er" -> closeBlock(stack, ins)
             }
-            if (ins.kind == "else") {
-                val open = stack.lastOrNull()
-                ins.depth = maxOf(0, stack.size - 1)
-                if (open != null) open.inElse = true
-                continue
-            }
-            if (ins.kind != "es" && ins.kind != "er") continue
-
-            ins.depth = maxOf(0, stack.size - 1)
-            ins.path = ins.path.dropLast(1)
-            val open = stack.lastOrNull()
-            if (open == null) continue
-            val named = if (!ins.name.isNullOrEmpty() && !ins.name.startsWith("{")) ins.name else ""
-            if (named.isNotEmpty() && open.name != named) {
-                val deeper = stack.indexOfLast { it.name == named }
-                if (deeper >= 0) {
-                    while (stack.size > deeper) stack.removeAt(stack.size - 1)
-                    continue
-                }
-            }
-            stack.removeAt(stack.size - 1)
-            open.end = ins
-            ins.start = open
         }
         return found
+    }
+
+    private fun markElse(stack: MutableList<Ins>, ins: Ins) {
+        ins.depth = maxOf(0, stack.size - 1)
+        stack.lastOrNull()?.inElse = true
+    }
+
+    /** Pops the block [ins] ends; an end naming an outer block closes everything inside it too. */
+    private fun closeBlock(stack: MutableList<Ins>, ins: Ins) {
+        ins.depth = maxOf(0, stack.size - 1)
+        ins.path = ins.path.dropLast(1)
+        val open = stack.lastOrNull() ?: return
+        val named = if (!ins.name.isNullOrEmpty() && !ins.name.startsWith("{")) ins.name else ""
+        if (named.isNotEmpty() && open.name != named) {
+            val deeper = stack.indexOfLast { it.name == named }
+            if (deeper >= 0) {
+                while (stack.size > deeper) stack.removeAt(stack.size - 1)
+                return
+            }
+        }
+        stack.removeAt(stack.size - 1)
+        open.end = ins
+        ins.start = open
     }
 
     // ---------- data references ----------
@@ -488,15 +533,7 @@ object Docx {
     fun dataRefs(instruction: String): List<String> {
         var b = jsTrim(instruction)
         if (b.startsWith("/*")) return emptyList()
-        val kw = KEYWORD.find(b)
-        if (kw != null) {
-            if (kw.groupValues[1] == "es" || kw.groupValues[1] == "er") return emptyList()
-            b = kw.groupValues[2]
-        } else if (ELSE_START.containsMatchIn(b)) {
-            b = b.substring(minOf(5, b.length))
-        } else if (PREFIXED.containsMatchIn(b)) {
-            b = PREFIXED.replaceFirst(b, "")
-        }
+        b = withoutKeyword(b) ?: return emptyList()
         ASSIGN.find(b)?.let { b = b.substring(it.value.length) }
 
         val refs = ArrayList<String>()
@@ -505,18 +542,34 @@ object Docx {
         while (from <= b.length && m.find(from)) {
             val tok = m.group()
             from = m.end()
-            if (!LEADING_LETTER.containsMatchIn(tok) && !SCOPE_START.containsMatchIn(tok)) continue
-            var name = WHITESPACE.replace(tok, "")
-            if (PAREN_NEXT.containsMatchIn(b.substring(from))) {
-                val dot = name.lastIndexOf('.')
-                if (dot < 0) continue
-                name = name.substring(0, dot)
-                if (SCOPE_ONLY.containsMatchIn(name)) continue
-            }
-            if (name.lowercase() in NOT_DATA) continue
-            if (name !in refs) refs.add(name)
+            val name = refName(tok, b, from)
+            if (name != null && name !in refs) refs.add(name)
         }
         return refs
+    }
+
+    /** The instruction without its `cs_`/`rr_`-style keyword, `else`, or `link:`-style prefix; null for a block end, which reads nothing. */
+    private fun withoutKeyword(b: String): String? {
+        val kw = KEYWORD.find(b)
+        return when {
+            kw != null -> if (kw.groupValues[1] == "es" || kw.groupValues[1] == "er") null else kw.groupValues[2]
+            ELSE_START.containsMatchIn(b) -> b.substring(minOf(5, b.length))
+            PREFIXED.containsMatchIn(b) -> PREFIXED.replaceFirst(b, "")
+            else -> b
+        }
+    }
+
+    /** The data name a token stands for, null when it is a function, keyword or anything else that is not data; [from] is where the token ends in [b]. */
+    private fun refName(tok: String, b: String, from: Int): String? {
+        if (!LEADING_LETTER.containsMatchIn(tok) && !SCOPE_START.containsMatchIn(tok)) return null
+        var name = WHITESPACE.replace(tok, "")
+        if (PAREN_NEXT.containsMatchIn(b.substring(from))) {
+            val dot = name.lastIndexOf('.')
+            if (dot < 0) return null
+            name = name.substring(0, dot)
+            if (SCOPE_ONLY.containsMatchIn(name)) return null
+        }
+        return if (name.lowercase() in NOT_DATA) null else name
     }
 
     // ---------- API ----------
@@ -525,7 +578,7 @@ object Docx {
 
     private fun locationOf(part: TemplatePart, ins: Ins) = NodeLocation(part.name, ins.para.n, ins.loc, ins.where)
 
-    private val TREE_TYPE = mapOf("cs" to "condition", "cr" to "condition", "rs" to "repeat", "rr" to "repeat", "else" to "else", "comment" to "comment", "field" to "field")
+    private val TREE_TYPE = mapOf("cs" to "condition", "cr" to "condition", "rs" to "repeat", "rr" to "repeat", "else" to "else", COMMENT to COMMENT, FIELD to FIELD)
 
     fun templateInstructions(template: Path): List<TreeNode> = templateInstructions(readTemplate(template))
 
@@ -538,42 +591,47 @@ object Docx {
      * The instructions as a tree, one root per part. Conditions and repeats hold what is inside them as children; an
      * else node, a child of its condition, holds the else branch. Unbalanced blocks don't throw: [check] reports them.
      */
-    fun instructionTree(template: Template): List<PartTree> =
-        partsOf(template).map { part ->
-            val found = structure(part)
-            val rootChildren = ArrayList<TreeNode>()
-            class Level(val ins: Ins?, var container: MutableList<TreeNode>)
-            val stack = ArrayList<Level>().apply { add(Level(null, rootChildren)) }
-            val nodeOf = IdentityHashMap<Ins, TreeNode>()
-            for (ins in found) {
-                if (ins.kind == "es" || ins.kind == "er") {
-                    val open = ins.start?.let { nodeOf[it] } ?: continue
-                    open.end = locationOf(part, ins)
-                    val i = stack.indexOfFirst { it.ins === ins.start }
-                    if (i > 0) while (stack.size > i) stack.removeAt(stack.size - 1)
-                    continue
-                }
-                val node =
-                    TreeNode(
-                        TREE_TYPE.getValue(ins.kind), ins.text, dataRefs(ins.text), ArrayList(), locationOf(part, ins),
-                        row = if (ins.kind == "cr" || ins.kind == "rr") true else null,
-                        fieldKind = if (ins.kind == "field") ins.sub else null,
-                    )
-                val top = stack.last()
-                if (ins.kind == "else") {
-                    val block = top.ins?.let { nodeOf[it] }
-                    if (block != null) {
-                        block.children.add(node)
-                        top.container = node.children
-                        continue
-                    }
-                }
-                top.container.add(node)
-                if (ins.kind in STARTS) {
-                    nodeOf[ins] = node
-                    stack.add(Level(ins, node.children))
-                }
-            }
-            PartTree(part.name, rootChildren)
+    fun instructionTree(template: Template): List<PartTree> = partsOf(template).map { partTree(it) }
+
+    private class Level(val ins: Ins?, var container: MutableList<TreeNode>)
+
+    private fun partTree(part: TemplatePart): PartTree {
+        val rootChildren = ArrayList<TreeNode>()
+        val stack = ArrayList<Level>().apply { add(Level(null, rootChildren)) }
+        val nodeOf = IdentityHashMap<Ins, TreeNode>()
+        for (ins in structure(part)) {
+            if (ins.kind == "es" || ins.kind == "er") endNode(part, ins, stack, nodeOf) else addNode(part, ins, stack, nodeOf)
         }
+        return PartTree(part.name, rootChildren)
+    }
+
+    private fun endNode(part: TemplatePart, ins: Ins, stack: MutableList<Level>, nodeOf: Map<Ins, TreeNode>) {
+        val open = ins.start?.let { nodeOf[it] } ?: return
+        open.end = locationOf(part, ins)
+        val i = stack.indexOfFirst { it.ins === ins.start }
+        if (i > 0) while (stack.size > i) stack.removeAt(stack.size - 1)
+    }
+
+    private fun addNode(part: TemplatePart, ins: Ins, stack: MutableList<Level>, nodeOf: MutableMap<Ins, TreeNode>) {
+        val node =
+            TreeNode(
+                TREE_TYPE.getValue(ins.kind), ins.text, dataRefs(ins.text), ArrayList(), locationOf(part, ins),
+                row = if (ins.kind == "cr" || ins.kind == "rr") true else null,
+                fieldKind = if (ins.kind == FIELD) ins.sub else null,
+            )
+        val top = stack.last()
+        if (ins.kind == "else") {
+            val block = top.ins?.let { nodeOf[it] }
+            if (block != null) {
+                block.children.add(node)
+                top.container = node.children
+                return
+            }
+        }
+        top.container.add(node)
+        if (ins.kind in STARTS) {
+            nodeOf[ins] = node
+            stack.add(Level(ins, node.children))
+        }
+    }
 }

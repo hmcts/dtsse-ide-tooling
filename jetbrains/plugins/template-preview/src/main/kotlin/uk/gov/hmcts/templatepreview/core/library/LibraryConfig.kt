@@ -45,40 +45,48 @@ fun parseLibraries(raw: JsonElement?): ParsedLibraries {
     val seen = HashMap<String, Int>()
     raw.forEachIndexed { index, item ->
         val where = "entry ${index + 1}"
-        if (item !is JsonObject) {
-            errors.add("$where: expected an object with a \"repo\"")
-            return@forEachIndexed
-        }
-        val parts = item["repo"]?.stringOrNull()?.trim()?.split('/') ?: emptyList()
-        val owner = parts.getOrNull(0)
-        val repo = parts.getOrNull(1)
-        if (owner.isNullOrEmpty() || repo.isNullOrEmpty() || parts.size > 2 || !OWNER.matches(owner) || !REPO.matches(repo) || repo == "." || repo == "..") {
-            errors.add("$where: \"repo\" must be \"owner/name\"")
-            return@forEachIndexed
-        }
-        for (name in listOf("ref", "path", "label")) {
-            val value = item[name]
-            if (value != null && value.stringOrNull() == null) {
-                errors.add("$where: \"$name\" must be a string")
-                return@forEachIndexed
+        when (val entry = parseEntry(where, item)) {
+            is Entry.Invalid -> errors.add(entry.message)
+            is Entry.Valid -> {
+                val library = entry.library
+                val first = seen[library.id]
+                if (first != null) {
+                    warnings.add("$where repeats entry $first (same repo, ref and path), so it is ignored")
+                } else {
+                    seen[library.id] = index + 1
+                    libraries.add(library)
+                }
             }
         }
-        val ref = item["ref"]?.stringOrNull()?.trim()?.ifEmpty { null }
-        val folder = normalisePath(item["path"]?.stringOrNull() ?: "")
-        if (".." in folder.split('/')) {
-            errors.add("$where: \"path\" can't contain \"..\"")
-            return@forEachIndexed
-        }
-        // GitHub matches owner and repo names case-insensitively; refs and paths are case-sensitive.
-        val id = "${owner.lowercase()}/${repo.lowercase()}@${ref ?: ""}:$folder"
-        val first = seen[id]
-        if (first != null) {
-            warnings.add("$where repeats entry $first (same repo, ref and path), so it is ignored")
-            return@forEachIndexed
-        }
-        seen[id] = index + 1
-        val label = item["label"]?.stringOrNull()?.trim()?.ifEmpty { null } ?: "$owner/$repo${if (folder.isNotEmpty()) "/$folder" else ""}"
-        libraries.add(LibraryConfig(id, owner, repo, ref, folder, label))
     }
     return ParsedLibraries(libraries, errors, warnings)
+}
+
+private sealed interface Entry {
+    class Valid(val library: LibraryConfig) : Entry
+
+    class Invalid(val message: String) : Entry
+}
+
+private fun isRepoName(owner: String, repo: String) = OWNER.matches(owner) && REPO.matches(repo) && repo != "." && repo != ".."
+
+private fun parseEntry(where: String, item: JsonElement): Entry {
+    if (item !is JsonObject) return Entry.Invalid("$where: expected an object with a \"repo\"")
+    val parts = item["repo"]?.stringOrNull()?.trim()?.split('/') ?: emptyList()
+    val owner = parts.getOrNull(0)
+    val repo = parts.getOrNull(1)
+    if (owner.isNullOrEmpty() || repo.isNullOrEmpty() || parts.size > 2 || !isRepoName(owner, repo)) {
+        return Entry.Invalid("$where: \"repo\" must be \"owner/name\"")
+    }
+    for (name in listOf("ref", "path", "label")) {
+        val value = item[name]
+        if (value != null && value.stringOrNull() == null) return Entry.Invalid("$where: \"$name\" must be a string")
+    }
+    val ref = item["ref"]?.stringOrNull()?.trim()?.ifEmpty { null }
+    val folder = normalisePath(item["path"]?.stringOrNull() ?: "")
+    if (".." in folder.split('/')) return Entry.Invalid("$where: \"path\" can't contain \"..\"")
+    // GitHub matches owner and repo names case-insensitively; refs and paths are case-sensitive.
+    val id = "${owner.lowercase()}/${repo.lowercase()}@${ref ?: ""}:$folder"
+    val label = item["label"]?.stringOrNull()?.trim()?.ifEmpty { null } ?: "$owner/$repo${if (folder.isNotEmpty()) "/$folder" else ""}"
+    return Entry.Valid(LibraryConfig(id, owner, repo, ref, folder, label))
 }

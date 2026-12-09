@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import java.io.IOException
 
+private const val REVOKED = "revoked"
+
 class LibraryAuthTest {
     private fun providers(saved: () -> String?, env: () -> String? = { null }, gh: () -> String?) =
         listOf(TokenProvider(TokenSource.SAVED, saved), TokenProvider(TokenSource.ENV, env), TokenProvider(TokenSource.GH, gh))
@@ -19,9 +21,9 @@ class LibraryAuthTest {
 
     @Test
     fun `passes over tokens GitHub rejected`() {
-        val all = providers({ "revoked" }, { null }, { "cli" })
-        assertEquals(Token("cli", TokenSource.GH), resolveToken(all, setOf("revoked")))
-        assertNull(resolveToken(all, setOf("revoked", "cli")))
+        val all = providers({ REVOKED }, { null }, { "cli" })
+        assertEquals(Token("cli", TokenSource.GH), resolveToken(all, setOf(REVOKED)))
+        assertNull(resolveToken(all, setOf(REVOKED, "cli")))
     }
 
     @Test

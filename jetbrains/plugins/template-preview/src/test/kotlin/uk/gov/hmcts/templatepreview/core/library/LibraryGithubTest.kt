@@ -9,6 +9,12 @@ import org.junit.jupiter.api.assertThrows
 import java.time.Instant
 import java.util.concurrent.CancellationException
 
+private const val REPOS_ACME_LETTERS_COMMITS_HEAD = "/repos/acme/letters/commits/HEAD"
+private const val FORMS = "forms"
+private const val FORMS_A_DOCX = "forms/A.docx"
+private const val LETTERS = "letters"
+private const val T_FORMS = "t-forms"
+
 private const val COMMIT = "c0ffee0000000000000000000000000000000000"
 
 class LibraryGithubTest {
@@ -18,8 +24,8 @@ class LibraryGithubTest {
 
     @Test
     fun `resolves the default branch to a commit sha with its ETag`() {
-        val http = FakeHttp(mapOf("/repos/acme/letters/commits/HEAD" to { response(200, "$COMMIT\n", mapOf("etag" to "\"e1\"")) }))
-        val result = client(http).commit("acme", "letters", null)
+        val http = FakeHttp(mapOf(REPOS_ACME_LETTERS_COMMITS_HEAD to { response(200, "$COMMIT\n", mapOf("etag" to "\"e1\"")) }))
+        val result = client(http).commit("acme", LETTERS, null)
         assertEquals(CommitCheck.Modified(COMMIT, "\"e1\""), result)
         assertEquals("application/vnd.github.sha", http.calls[0].headers["accept"])
         assertEquals("Bearer tok", http.calls[0].headers["authorization"])
@@ -29,21 +35,21 @@ class LibraryGithubTest {
     @Test
     fun `sends the stored ETag and reports a 304 as unmodified`() {
         val http = FakeHttp(mapOf("/repos/acme/letters/commits/release%2F2" to { response(304) }))
-        assertEquals(CommitCheck.Unmodified, client(http).commit("acme", "letters", "release/2", "\"e1\""))
+        assertEquals(CommitCheck.Unmodified, client(http).commit("acme", LETTERS, "release/2", "\"e1\""))
         assertEquals("\"e1\"", http.calls[0].headers["if-none-match"])
     }
 
     @Test
     fun `asks for the raw blob`() {
         val http = FakeHttp(mapOf("/repos/acme/letters/git/blobs/b1" to { bytesResponse(byteArrayOf(1, 2, 3)) }))
-        assertEquals(listOf<Byte>(1, 2, 3), client(http).blob("acme", "letters", "b1").toList())
+        assertEquals(listOf<Byte>(1, 2, 3), client(http).blob("acme", LETTERS, "b1").toList())
         assertEquals("application/vnd.github.raw", http.calls[0].headers["accept"])
     }
 
     @Test
     fun `maps 401 to signing in again`() {
-        val http = FakeHttp(mapOf("/repos/acme/letters/commits/HEAD" to { response(401) }))
-        val error = failure { client(http).commit("acme", "letters", null) }
+        val http = FakeHttp(mapOf(REPOS_ACME_LETTERS_COMMITS_HEAD to { response(401) }))
+        val error = failure { client(http).commit("acme", LETTERS, null) }
         assertEquals(GitHubErrorKind.UNAUTHORIZED, error.kind)
         assertTrue(Regex("sign in to GitHub again", RegexOption.IGNORE_CASE).containsMatchIn(error.message!!))
     }
@@ -51,8 +57,8 @@ class LibraryGithubTest {
     @Test
     fun `maps an SSO 403 to the authorisation URL`() {
         val url = "https://github.com/orgs/acme/sso?authorization_request=abc"
-        val http = FakeHttp(mapOf("/repos/acme/letters/commits/HEAD" to { response(403, "", mapOf("x-github-sso" to "required; url=$url")) }))
-        val error = failure { client(http).commit("acme", "letters", null) }
+        val http = FakeHttp(mapOf(REPOS_ACME_LETTERS_COMMITS_HEAD to { response(403, "", mapOf("x-github-sso" to "required; url=$url")) }))
+        val error = failure { client(http).commit("acme", LETTERS, null) }
         assertEquals(GitHubErrorKind.SSO, error.kind)
         assertEquals(url, error.ssoUrl)
         assertTrue(url in error.message!!)
@@ -63,12 +69,12 @@ class LibraryGithubTest {
         val http =
             FakeHttp(
                 mapOf(
-                    "/repos/acme/letters/commits/HEAD" to {
+                    REPOS_ACME_LETTERS_COMMITS_HEAD to {
                         response(403, "", mapOf("x-github-sso" to "required; url=https://github.com.evil.example/orgs/acme/sso"))
                     },
                 ),
             )
-        val error = failure { client(http).commit("acme", "letters", null) }
+        val error = failure { client(http).commit("acme", LETTERS, null) }
         assertEquals(GitHubErrorKind.SSO, error.kind)
         assertNull(error.ssoUrl)
         assertTrue(error.message!!.endsWith("single sign-on."))
@@ -76,7 +82,7 @@ class LibraryGithubTest {
 
     @Test
     fun `maps 404 to a missing or invisible repo`() {
-        val error = failure { client(FakeHttp()).commit("acme", "letters", null) }
+        val error = failure { client(FakeHttp()).commit("acme", LETTERS, null) }
         assertEquals(GitHubErrorKind.NOT_FOUND, error.kind)
         assertTrue("acme/letters" in error.message!!)
     }
@@ -84,22 +90,22 @@ class LibraryGithubTest {
     @Test
     fun `reports when the rate limit resets`() {
         val reset = Instant.parse("2030-01-01T12:00:00Z").epochSecond
-        val limited = FakeHttp(mapOf("/repos/acme/letters/commits/HEAD" to { response(403, "", mapOf("x-ratelimit-remaining" to "0", "x-ratelimit-reset" to "$reset")) }))
-        val error = failure { client(limited).commit("acme", "letters", null) }
+        val limited = FakeHttp(mapOf(REPOS_ACME_LETTERS_COMMITS_HEAD to { response(403, "", mapOf("x-ratelimit-remaining" to "0", "x-ratelimit-reset" to "$reset")) }))
+        val error = failure { client(limited).commit("acme", LETTERS, null) }
         assertEquals(GitHubErrorKind.RATE_LIMITED, error.kind)
         assertEquals(Instant.ofEpochSecond(reset), error.resetAt)
         assertTrue("resets at" in error.message!!)
 
-        val secondary = FakeHttp(mapOf("/repos/acme/letters/commits/HEAD" to { response(429, "", mapOf("retry-after" to "60")) }))
-        assertEquals(GitHubErrorKind.RATE_LIMITED, failure { client(secondary).commit("acme", "letters", null) }.kind)
+        val secondary = FakeHttp(mapOf(REPOS_ACME_LETTERS_COMMITS_HEAD to { response(429, "", mapOf("retry-after" to "60")) }))
+        assertEquals(GitHubErrorKind.RATE_LIMITED, failure { client(secondary).commit("acme", LETTERS, null) }.kind)
     }
 
     @Test
     fun `prefers retry-after to the primary reset when GitHub sends both`() {
         val reset = Instant.now().epochSecond + 3600
-        val both = FakeHttp(mapOf("/repos/acme/letters/commits/HEAD" to { response(403, "", mapOf("retry-after" to "60", "x-ratelimit-remaining" to "4000", "x-ratelimit-reset" to "$reset")) }))
+        val both = FakeHttp(mapOf(REPOS_ACME_LETTERS_COMMITS_HEAD to { response(403, "", mapOf("retry-after" to "60", "x-ratelimit-remaining" to "4000", "x-ratelimit-reset" to "$reset")) }))
         val before = Instant.now()
-        val error = failure { client(both).commit("acme", "letters", null) }
+        val error = failure { client(both).commit("acme", LETTERS, null) }
         assertEquals(GitHubErrorKind.RATE_LIMITED, error.kind)
         assertFalse(error.resetAt!!.isBefore(before.plusSeconds(60)))
         assertTrue(error.resetAt!!.isBefore(before.plusSeconds(120)))
@@ -108,7 +114,7 @@ class LibraryGithubTest {
     @Test
     fun `maps a failure to reach GitHub to a network error`() {
         val http = GitHubHttp { _, _, _ -> throw java.io.IOException("fetch failed") }
-        assertEquals(GitHubErrorKind.NETWORK, failure { client(http).commit("acme", "letters", null) }.kind)
+        assertEquals(GitHubErrorKind.NETWORK, failure { client(http).commit("acme", LETTERS, null) }.kind)
     }
 
     @Test
@@ -119,8 +125,8 @@ class LibraryGithubTest {
                     "/repos/acme/letters/git/trees/$COMMIT?recursive=1" to {
                         tree(
                             "root", false,
-                            treeEntry("forms", "t-forms"),
-                            blobEntry("forms/A.docx", "a", 10),
+                            treeEntry(FORMS, T_FORMS),
+                            blobEntry(FORMS_A_DOCX, "a", 10),
                             blobEntry("forms/sub/B.DOCX", "b", 20),
                             blobEntry("forms/~\$A.docx"),
                             blobEntry("forms/readme.md"),
@@ -131,8 +137,8 @@ class LibraryGithubTest {
                 ),
             )
         assertEquals(
-            listOf(Template("forms/A.docx", "a", 10), Template("forms/sub/B.DOCX", "b", 20)),
-            client(http).templates("acme", "letters", COMMIT, "forms"),
+            listOf(Template(FORMS_A_DOCX, "a", 10), Template("forms/sub/B.DOCX", "b", 20)),
+            client(http).templates("acme", LETTERS, COMMIT, FORMS),
         )
         assertEquals(1, http.calls.size)
     }
@@ -143,15 +149,15 @@ class LibraryGithubTest {
             FakeHttp(
                 mapOf(
                     "/repos/acme/letters/git/trees/$COMMIT?recursive=1" to { tree("root", true) },
-                    "/repos/acme/letters/git/trees/$COMMIT" to { tree("root", false, treeEntry("forms", "t-forms"), treeEntry("other", "t-other"), blobEntry("Top.docx")) },
-                    "/repos/acme/letters/git/trees/t-forms" to { tree("t-forms", false, blobEntry("A.docx", "a"), treeEntry("sub", "t-sub"), treeEntry("more", "t-more")) },
+                    "/repos/acme/letters/git/trees/$COMMIT" to { tree("root", false, treeEntry(FORMS, T_FORMS), treeEntry("other", "t-other"), blobEntry("Top.docx")) },
+                    "/repos/acme/letters/git/trees/t-forms" to { tree(T_FORMS, false, blobEntry("A.docx", "a"), treeEntry("sub", "t-sub"), treeEntry("more", "t-more")) },
                     "/repos/acme/letters/git/trees/t-sub" to { tree("t-sub", false, blobEntry("B.docx", "b"), treeEntry("deep", "t-deep")) },
                     "/repos/acme/letters/git/trees/t-more" to { tree("t-more", false, blobEntry("C.docx", "c")) },
                     "/repos/acme/letters/git/trees/t-deep" to { tree("t-deep", false, blobEntry("D.docx", "d")) },
                 ),
             )
-        val templates = client(http).templates("acme", "letters", COMMIT, "forms")
-        assertEquals(listOf("forms/A.docx", "forms/more/C.docx", "forms/sub/B.docx", "forms/sub/deep/D.docx"), templates.map { it.path })
+        val templates = client(http).templates("acme", LETTERS, COMMIT, FORMS)
+        assertEquals(listOf(FORMS_A_DOCX, "forms/more/C.docx", "forms/sub/B.docx", "forms/sub/deep/D.docx"), templates.map { it.path })
         assertFalse(http.calls.any { it.url == "https://api.github.com/repos/acme/letters/git/trees/t-other" })
     }
 
@@ -167,13 +173,13 @@ class LibraryGithubTest {
             routes["/repos/acme/letters/git/trees/t-$f"] = { call ->
                 val cancelled = Gate()
                 call.signal?.onCancel { cancelled.open() }
-                held.await()
+                assertTrue(held.await())
                 if (call.signal?.isCancelled == true) throw CancellationException("cancelled")
                 tree("t-$f", false)
             }
         }
         val http = FakeHttp(routes)
-        val error = failure { client(http).templates("acme", "letters", COMMIT, "") }
+        val error = failure { client(http).templates("acme", LETTERS, COMMIT, "") }
         assertEquals(500, error.status)
         val walked = { http.calls.filter { Regex("trees/t-f\\d+$").containsMatchIn(it.url) } }
         val started = walked()
@@ -193,7 +199,7 @@ class LibraryGithubTest {
                     "/repos/acme/letters/git/trees/$COMMIT" to { tree("root", false, treeEntry("other", "t-other")) },
                 ),
             )
-        assertEquals(emptyList<Template>(), client(http).templates("acme", "letters", COMMIT, "forms"))
+        assertEquals(emptyList<Template>(), client(http).templates("acme", LETTERS, COMMIT, FORMS))
     }
 
     @Test

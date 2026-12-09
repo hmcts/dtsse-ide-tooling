@@ -10,6 +10,8 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
+private const val T_DOCX = "T.docx"
+
 class SidecarTest {
     @TempDir lateinit var tmp: Path
 
@@ -37,7 +39,7 @@ class SidecarTest {
 
     @Test
     fun `writes the data and a gitignore that ignores everything`() {
-        val file = sidecarPath(tmp, tmp.resolve("T.docx"))
+        val file = sidecarPath(tmp, tmp.resolve(T_DOCX))
         writeSidecar(tmp, file, obj("""{"a":"x"}"""))
         assertEquals(obj("""{"a":"x"}"""), readSidecar(file))
         assertEquals("*\n", Files.readString(tmp.resolve(".hmcts-template-preview/.gitignore")))
@@ -45,14 +47,14 @@ class SidecarTest {
 
     @Test
     fun `writes data as VS Code does, indented by two spaces with a final newline`() {
-        val file = sidecarPath(tmp, tmp.resolve("T.docx"))
+        val file = sidecarPath(tmp, tmp.resolve(T_DOCX))
         writeSidecar(tmp, file, obj("""{"a":"x","rows":[{"n":1}],"empty":{}}"""))
         assertEquals("{\n  \"a\": \"x\",\n  \"rows\": [\n    {\n      \"n\": 1\n    }\n  ],\n  \"empty\": {}\n}\n", Files.readString(file))
     }
 
     @Test
     fun `doesn't overwrite an existing gitignore`() {
-        val file = sidecarPath(tmp, tmp.resolve("T.docx"))
+        val file = sidecarPath(tmp, tmp.resolve(T_DOCX))
         writeSidecar(tmp, file, obj("{}"))
         writeSidecar(tmp, file, obj("""{"b":1}"""))
         assertEquals("*\n", Files.readString(tmp.resolve(".hmcts-template-preview/.gitignore")))

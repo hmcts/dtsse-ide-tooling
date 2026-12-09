@@ -18,60 +18,67 @@ internal object Zip {
     /** The archive's file entries in central-directory order. */
     fun open(file: Path): List<ZipEntryData> {
         val label = file.toString()
-        val notZip = { DocxError("$label isn't a readable zip, so it isn't a .docx") }
         val buf =
             try {
                 Files.readAllBytes(file)
             } catch (_: Exception) {
-                throw notZip()
+                throw notZip(label)
             }
-        var eocd = -1
-        var i = buf.size - 22
-        val lowest = maxOf(0, buf.size - 22 - 0xffff)
-        while (i >= lowest) {
-            if (u32(buf, i) == 0x06054b50L) {
-                eocd = i
-                break
-            }
-            i--
-        }
-        if (eocd < 0) throw notZip()
+        val eocd = findEndRecord(buf)
+        if (eocd < 0) throw notZip(label)
         val count = u16(buf, eocd + 10)
         var at = u32(buf, eocd + 16)
         if (count == 0xffff || at == 0xffffffffL) throw DocxError("$label is a zip64 archive, which a .docx isn't")
         val entries = ArrayList<ZipEntryData>()
         for (k in 0 until count) {
             val p = at.toInt()
-            if (at + 46 > buf.size || u32(buf, p) != 0x02014b50L) throw notZip()
-            val flags = u16(buf, p + 8)
-            val method = u16(buf, p + 10)
-            val compressed = u32(buf, p + 20)
-            val size = u32(buf, p + 24)
-            val nameLen = u16(buf, p + 28)
-            val local = u32(buf, p + 42)
-            val nameEnd = minOf(buf.size, p + 46 + nameLen)
-            val name = String(buf, p + 46, nameEnd - (p + 46), if (flags and 0x800 != 0) StandardCharsets.UTF_8 else StandardCharsets.ISO_8859_1)
-            at += 46L + nameLen + u16(buf, p + 30) + u16(buf, p + 32)
-            if (name.endsWith("/")) continue
-            val read = {
-                if (flags and 1 != 0) throw DocxError("$label: $name is encrypted")
-                if (local + 30 > buf.size || u32(buf, local.toInt()) != 0x04034b50L) throw notZip()
-                val l = local.toInt()
-                val start = l + 30 + u16(buf, l + 26) + u16(buf, l + 28)
-                val end = minOf(buf.size.toLong(), start + compressed).toInt()
-                val raw = if (start >= end) ByteArray(0) else buf.copyOfRange(start, end)
-                val data =
-                    when (method) {
-                        0 -> raw
-                        8 -> inflate(raw, size) ?: throw DocxError("$label: $name is corrupt")
-                        else -> throw DocxError("$label: $name uses zip compression method $method, which isn't supported")
-                    }
-                if (data.size.toLong() != size) throw DocxError("$label: $name is corrupt")
-                data
-            }
-            entries.add(ZipEntryData(name, read))
+            if (at + 46 > buf.size || u32(buf, p) != 0x02014b50L) throw notZip(label)
+            val entry = centralEntry(buf, label, p)
+            at += 46L + u16(buf, p + 28) + u16(buf, p + 30) + u16(buf, p + 32)
+            if (entry.name.endsWith("/")) continue
+            entries.add(ZipEntryData(entry.name) { extract(buf, entry) })
         }
         return entries
+    }
+
+    private fun notZip(label: String) = DocxError("$label isn't a readable zip, so it isn't a .docx")
+
+    /** Where the end-of-central-directory record starts, searching back from the end of the file, or -1. */
+    private fun findEndRecord(buf: ByteArray): Int {
+        val lowest = maxOf(0, buf.size - 22 - 0xffff)
+        for (i in buf.size - 22 downTo lowest) {
+            if (u32(buf, i) == 0x06054b50L) return i
+        }
+        return -1
+    }
+
+    private class CentralEntry(val label: String, val name: String, val flags: Int, val method: Int, val compressed: Long, val size: Long, val local: Long)
+
+    private fun centralEntry(buf: ByteArray, label: String, p: Int): CentralEntry {
+        val flags = u16(buf, p + 8)
+        val nameLen = u16(buf, p + 28)
+        val nameEnd = minOf(buf.size, p + 46 + nameLen)
+        val name = String(buf, p + 46, nameEnd - (p + 46), if (flags and 0x800 != 0) StandardCharsets.UTF_8 else StandardCharsets.ISO_8859_1)
+        return CentralEntry(label, name, flags, u16(buf, p + 10), u32(buf, p + 20), u32(buf, p + 24), u32(buf, p + 42))
+    }
+
+    private fun extract(buf: ByteArray, entry: CentralEntry): ByteArray {
+        val label = entry.label
+        val name = entry.name
+        if (entry.flags and 1 != 0) throw DocxError("$label: $name is encrypted")
+        if (entry.local + 30 > buf.size || u32(buf, entry.local.toInt()) != 0x04034b50L) throw notZip(label)
+        val l = entry.local.toInt()
+        val start = l + 30 + u16(buf, l + 26) + u16(buf, l + 28)
+        val end = minOf(buf.size.toLong(), start + entry.compressed).toInt()
+        val raw = if (start >= end) ByteArray(0) else buf.copyOfRange(start, end)
+        val data =
+            when (entry.method) {
+                0 -> raw
+                8 -> inflate(raw, entry.size) ?: throw DocxError("$label: $name is corrupt")
+                else -> throw DocxError("$label: $name uses zip compression method ${entry.method}, which isn't supported")
+            }
+        if (data.size.toLong() != entry.size) throw DocxError("$label: $name is corrupt")
+        return data
     }
 
     /** The inflated bytes, or null when they are corrupt or run past [limit], the size the entry declares. */

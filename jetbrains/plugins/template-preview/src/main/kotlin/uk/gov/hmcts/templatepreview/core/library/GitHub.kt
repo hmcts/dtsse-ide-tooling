@@ -25,6 +25,8 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
+private const val ACCEPT = "accept"
+
 enum class GitHubErrorKind { UNAUTHORIZED, SSO, NOT_FOUND, RATE_LIMITED, NETWORK, HTTP }
 
 class GitHubError(
@@ -106,7 +108,7 @@ class GitHubClient(
 ) {
     /** Resolves [ref] (or the default branch) to a commit sha, or reports that it matches [etag]. */
     fun commit(owner: String, repo: String, ref: String?, etag: String? = null): CommitCheck {
-        val headers = linkedMapOf("accept" to "application/vnd.github.sha")
+        val headers = linkedMapOf(ACCEPT to "application/vnd.github.sha")
         if (etag != null) headers["if-none-match"] = etag
         val response = request("/repos/$owner/$repo/commits/${encode(ref ?: "HEAD")}", headers, "$owner/$repo")
         if (response.status == 304) return CommitCheck.Unmodified
@@ -115,7 +117,7 @@ class GitHubClient(
 
     fun tree(owner: String, repo: String, sha: String, recursive: Boolean, signal: CancellationSignal? = null): Tree {
         val query = if (recursive) "?recursive=1" else ""
-        val response = request("/repos/$owner/$repo/git/trees/$sha$query", mapOf("accept" to "application/vnd.github+json"), "$owner/$repo", signal)
+        val response = request("/repos/$owner/$repo/git/trees/$sha$query", mapOf(ACCEPT to "application/vnd.github+json"), "$owner/$repo", signal)
         val json = Json.parseToJsonElement(response.text) as JsonObject
         val entries =
             (json["tree"] as? JsonArray).orEmpty().mapNotNull { element ->
@@ -135,7 +137,7 @@ class GitHubClient(
     }
 
     fun blob(owner: String, repo: String, sha: String): ByteArray =
-        request("/repos/$owner/$repo/git/blobs/$sha", mapOf("accept" to "application/vnd.github.raw"), "$owner/$repo").body
+        request("/repos/$owner/$repo/git/blobs/$sha", mapOf(ACCEPT to "application/vnd.github.raw"), "$owner/$repo").body
 
     /**
      * Every template under [prefix] at commit [sha]. One recursive tree call covers most repos; when GitHub
@@ -145,12 +147,22 @@ class GitHubClient(
         val full = tree(owner, repo, sha, true)
         if (!full.truncated) return toTemplates(full.tree, "", prefix)
 
+        val root = descend(owner, repo, sha, prefix) ?: return emptyList()
+        return walkFolders(owner, repo, root, prefix)
+    }
+
+    /** The tree of the folder [prefix] at commit [sha], null when the repo has no such folder. */
+    private fun descend(owner: String, repo: String, sha: String, prefix: String): Tree? {
         var root = tree(owner, repo, sha, false)
         for (part in if (prefix.isNotEmpty()) prefix.split('/') else emptyList()) {
-            val next = root.tree.firstOrNull { it.type == "tree" && it.path == part } ?: return emptyList()
+            val next = root.tree.firstOrNull { it.type == "tree" && it.path == part } ?: return null
             root = tree(owner, repo, next.sha, false)
         }
+        return root
+    }
 
+    /** Lists every template below [root], which holds the folder [prefix], with a pool of workers taking one folder's tree at a time. */
+    private fun walkFolders(owner: String, repo: String, root: Tree, prefix: String): List<Template> {
         val found = ArrayList<Template>()
         val queue = ConcurrentLinkedQueue<Pair<String, String>>()
         val visit = { listing: Tree, base: String ->
@@ -221,6 +233,25 @@ private fun githubPage(candidate: String?): String? {
 
 private val TIME = DateTimeFormatter.ofLocalizedTime(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault())
 
+private fun rateLimitError(headers: Map<String, String>, status: Int): GitHubError {
+    // retry-after comes with a secondary limit, which applies even when the primary limit has requests left.
+    val retry = headers["retry-after"]?.toLongOrNull()
+    val reset = headers["x-ratelimit-reset"]?.toLongOrNull()
+    val resetAt =
+        when {
+            retry != null && retry > 0 -> Instant.now().plusSeconds(retry)
+            reset != null && reset > 0 -> Instant.ofEpochSecond(reset)
+            else -> null
+        }
+    return GitHubError(
+        GitHubErrorKind.RATE_LIMITED,
+        "GitHub's rate limit is used up${if (resetAt != null) "; it resets at ${TIME.format(resetAt)}" else ""}.",
+        status,
+        null,
+        resetAt,
+    )
+}
+
 fun errorFor(response: GitHubResponse, repo: String): GitHubError {
     val status = response.status
     val headers = response.headers
@@ -238,22 +269,7 @@ fun errorFor(response: GitHubResponse, repo: String): GitHubError {
     }
 
     if (status == 429 || (status == 403 && (headers["x-ratelimit-remaining"] == "0" || "retry-after" in headers))) {
-        // retry-after comes with a secondary limit, which applies even when the primary limit has requests left.
-        val retry = headers["retry-after"]?.toLongOrNull()
-        val reset = headers["x-ratelimit-reset"]?.toLongOrNull()
-        val resetAt =
-            when {
-                retry != null && retry > 0 -> Instant.now().plusSeconds(retry)
-                reset != null && reset > 0 -> Instant.ofEpochSecond(reset)
-                else -> null
-            }
-        return GitHubError(
-            GitHubErrorKind.RATE_LIMITED,
-            "GitHub's rate limit is used up${if (resetAt != null) "; it resets at ${TIME.format(resetAt)}" else ""}.",
-            status,
-            null,
-            resetAt,
-        )
+        return rateLimitError(headers, status)
     }
 
     if (status == 404) {

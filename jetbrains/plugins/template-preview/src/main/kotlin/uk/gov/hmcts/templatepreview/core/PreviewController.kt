@@ -194,7 +194,7 @@ class PreviewController(
         val file = ui.chooseDataFile(dataFile.parent) ?: return
         try {
             val parsed = Json.parseToJsonElement(Files.readString(file))
-            if (parsed !is JsonObject) throw IllegalArgumentException("the file must contain a JSON object")
+            require(parsed is JsonObject) { "the file must contain a JSON object" }
             post(HostMessages.data(parsed))
         } catch (e: Exception) {
             post(HostMessages.info("Couldn't load ${file.fileName}: ${errorMessage(e)}"))

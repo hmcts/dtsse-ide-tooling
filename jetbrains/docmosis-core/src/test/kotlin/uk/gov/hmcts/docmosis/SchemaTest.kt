@@ -6,6 +6,30 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
+private const val ADDRESS = "address"
+private const val ADDRESS_LINE1 = "address.line1"
+private const val ARRAY = "array"
+private const val BOOLEAN = "boolean"
+private const val CASEREF = "caseRef"
+private const val CASES = "cases"
+private const val CLAIMANT = "claimant"
+private const val CLAIMANT_NAME = "claimant.name"
+private const val COURT = "court"
+private const val CS_ISENGLAND = "cs_isEngland"
+private const val DD_MM_YYYY = "dd/MM/yyyy"
+private const val EXTRAS = "extras"
+private const val ISENGLAND = "isEngland"
+private const val ISLEAD = "isLead"
+private const val ISWALES = "isWales"
+private const val ITEMS = "items"
+private const val ITEMS_0 = "items[0]"
+private const val ITEMS_0_NAME = "items[0].name"
+private const val LABEL = "label"
+private const val OBJECT = "object"
+private const val PARTIES = "parties"
+private const val STRING = "string"
+private const val DATEFORMAT_D_D_MMMM_YYYY = "{dateFormat(d,'d MMMM yyyy')}"
+
 private class Node(
     override val type: String,
     override val text: String,
@@ -51,17 +75,17 @@ private fun paths(refs: List<InstructionRefs>) = refs.map { it.paths }
 class SchemaTest {
     @Test
     fun `plain fields are strings`() {
-        val (root, warnings) = inferSchema(listOf(field("caseRef")))
+        val (root, warnings) = inferSchema(listOf(field(CASEREF)))
         assertEquals(json("""{"kind":"string","controls":[],"notes":[]}"""), root.prop("caseRef").toJson())
         assertEquals(emptyList<String>(), warnings)
     }
 
     @Test
     fun `a bare condition makes a boolean and records the block that reads it`() {
-        val (root) = inferSchema(listOf(cond("cs_isEngland", listOf("isEngland"), listOf(field("court"))), cond("cs_{!isWales}", listOf("isWales"))))
+        val (root) = inferSchema(listOf(cond(CS_ISENGLAND, listOf(ISENGLAND), listOf(field(COURT))), cond("cs_{!isWales}", listOf(ISWALES))))
         assertEquals(json("""{"kind":"boolean","controls":["cs_isEngland"],"notes":[]}"""), root.prop("isEngland").toJson())
-        assertEquals("boolean", root.prop("isWales").kind)
-        assertEquals("string", root.prop("court").kind)
+        assertEquals(BOOLEAN, root.prop(ISWALES).kind)
+        assertEquals(STRING, root.prop(COURT).kind)
     }
 
     @Test
@@ -77,23 +101,23 @@ class SchemaTest {
     fun `typographic quotes are read as straight ones`() {
         assertEquals("'a' \"b\"", normaliseQuotes("‘a’ “b”"))
         val (root) = inferSchema(listOf(field("{dateFormat(d,‘d MMMM yyyy’,‘dd/MM/yyyy’)}", listOf("d"))))
-        assertEquals("dd/MM/yyyy", (root.prop("d") as ScalarSchema).inputFormat)
+        assertEquals(DD_MM_YYYY, (root.prop("d") as ScalarSchema).inputFormat)
     }
 
     @Test
     fun `dotted names nest into objects`() {
-        val (root) = inferSchema(listOf(field("claimant.address.line1"), field("claimant.name")))
-        assertEquals("object", root.prop("claimant").kind)
-        assertEquals(mapOf("claimant.address.line1" to "string", "claimant.name" to "string"), kinds(root))
+        val (root) = inferSchema(listOf(field("claimant.address.line1"), field(CLAIMANT_NAME)))
+        assertEquals(OBJECT, root.prop(CLAIMANT).kind)
+        assertEquals(mapOf("claimant.address.line1" to STRING, CLAIMANT_NAME to STRING), kinds(root))
     }
 
     @Test
     fun `a repeat is an array whose item holds what is read inside it`() {
-        val (root) = inferSchema(listOf(rep("parties", listOf(field("name"), cond("cs_isLead", listOf("isLead"))))))
-        val parties = root.arr("parties")
-        assertEquals(listOf("name", "isLead"), parties.item.properties.keys.toList())
-        assertEquals("boolean", parties.item.prop("isLead").kind)
-        assertEquals(mapOf("parties" to "array", "parties[].name" to "string", "parties[].isLead" to "boolean"), kinds(root))
+        val (root) = inferSchema(listOf(rep(PARTIES, listOf(field("name"), cond("cs_isLead", listOf(ISLEAD))))))
+        val parties = root.arr(PARTIES)
+        assertEquals(listOf("name", ISLEAD), parties.item.properties.keys.toList())
+        assertEquals(BOOLEAN, parties.item.prop(ISLEAD).kind)
+        assertEquals(mapOf(PARTIES to ARRAY, "parties[].name" to STRING, "parties[].isLead" to BOOLEAN), kinds(root))
         assertEquals(Summary(fields = 2, booleans = 1, dates = 0, repeats = 1, strings = 1), summarise(root))
     }
 
@@ -106,22 +130,22 @@ class SchemaTest {
     @Test
     fun `a name only tested for blank is weak, a later use decides its kind`() {
         val (root) = inferSchema(listOf(cond("cs_{!isBlank(x)}", listOf("x")), field("x")))
-        assertEquals("string", root.prop("x").kind)
+        assertEquals(STRING, root.prop("x").kind)
         assertEquals(listOf(BLANK), inferSchema(listOf(cond("cs_{!isBlank(y)}", listOf("y")))).root.prop("y").notes)
     }
 
     @Test
     fun `conflicting uses give warnings and a widened or kept kind`() {
         val widened = inferSchema(listOf(field("{dateFormat(d,'yyyy')}", listOf("d")), cond("cs_d", listOf("d"))))
-        assertEquals("string", widened.root.prop("d").kind)
+        assertEquals(STRING, widened.root.prop("d").kind)
         assertEquals(listOf("\"d\" is used as both date and boolean; widened to string."), widened.warnings)
 
-        val kept = inferSchema(listOf(field("claimant.name"), field("claimant")))
-        assertEquals("object", kept.root.prop("claimant").kind)
+        val kept = inferSchema(listOf(field(CLAIMANT_NAME), field(CLAIMANT)))
+        assertEquals(OBJECT, kept.root.prop(CLAIMANT).kind)
         assertEquals(listOf("\"claimant\" is used as both string and object; kept as object."), kept.warnings)
 
-        val repeated = inferSchema(listOf(field("items"), rep("items")))
-        assertEquals("array", repeated.root.prop("items").kind)
+        val repeated = inferSchema(listOf(field(ITEMS), rep(ITEMS)))
+        assertEquals(ARRAY, repeated.root.prop(ITEMS).kind)
         assertEquals(listOf("\"items\" is used as both string and a repeat; treated as a repeat."), repeated.warnings)
     }
 
@@ -136,9 +160,9 @@ class SchemaTest {
 
     @Test
     fun `a repeat over a name that was only blank-tested replaces it without a warning`() {
-        val (root, warnings) = inferSchema(listOf(cond("cs_{!isBlank(items)}", listOf("items"), listOf(rep("items", listOf(field("label")))))))
-        assertEquals("array", root.prop("items").kind)
-        assertEquals(emptyList<String>(), root.prop("items").notes)
+        val (root, warnings) = inferSchema(listOf(cond("cs_{!isBlank(items)}", listOf(ITEMS), listOf(rep(ITEMS, listOf(field(LABEL)))))))
+        assertEquals(ARRAY, root.prop(ITEMS).kind)
+        assertEquals(emptyList<String>(), root.prop(ITEMS).notes)
         assertEquals(emptyList<String>(), warnings)
     }
 
@@ -150,20 +174,20 @@ class SchemaTest {
 
     @Test
     fun `a stronger use drops the blank note, whichever comes first`() {
-        val dateUse = field("{dateFormat(d,'d MMMM yyyy')}", listOf("d"))
+        val dateUse = field(DATEFORMAT_D_D_MMMM_YYYY, listOf("d"))
         val afterDate = inferSchema(listOf(blankTest("d"), dateUse)).root.prop("d")
         assertEquals("date", afterDate.kind)
         assertEquals(emptyList<String>(), afterDate.notes)
         assertEquals(emptyList<String>(), inferSchema(listOf(field("f"), blankTest("f"))).root.prop("f").notes)
         assertEquals(emptyList<String>(), inferSchema(listOf(blankTest("f"), field("f"))).root.prop("f").notes)
         val nested = inferSchema(listOf(blankTest("p"), field("p.name")))
-        assertEquals("object", nested.root.prop("p").kind)
+        assertEquals(OBJECT, nested.root.prop("p").kind)
         assertEquals(emptyList<String>(), nested.root.prop("p").notes)
         assertEquals(emptyList<String>(), nested.warnings)
-        val repeated = inferSchema(listOf(blankTest("items"), rep("items", listOf(field("x")))))
-        assertEquals(emptyList<String>(), repeated.root.prop("items").notes)
-        val reversed = inferSchema(listOf(rep("items", listOf(field("x"))), blankTest("items")))
-        assertEquals(emptyList<String>(), reversed.root.prop("items").notes)
+        val repeated = inferSchema(listOf(blankTest(ITEMS), rep(ITEMS, listOf(field("x")))))
+        assertEquals(emptyList<String>(), repeated.root.prop(ITEMS).notes)
+        val reversed = inferSchema(listOf(rep(ITEMS, listOf(field("x"))), blankTest(ITEMS)))
+        assertEquals(emptyList<String>(), reversed.root.prop(ITEMS).notes)
     }
 
     @Test
@@ -171,14 +195,14 @@ class SchemaTest {
         val (root, warnings) = inferSchema(
             listOf(
                 rep(
-                    "parties",
+                    PARTIES,
                     listOf(field("name"), field("\$root.caseRef", listOf("\$root.caseRef")), field("\$parent.court.name", listOf("\$parent.court.name")), field("\$this.role", listOf("\$this.role"))),
                 ),
             ),
         )
-        assertEquals(listOf("caseRef", "court", "parties"), root.properties.keys.sorted())
-        assertEquals("string", root.obj("court").prop("name").kind)
-        assertEquals(listOf("name", "role"), root.arr("parties").item.properties.keys.sorted())
+        assertEquals(listOf(CASEREF, COURT, PARTIES), root.properties.keys.sorted())
+        assertEquals(STRING, root.obj(COURT).prop("name").kind)
+        assertEquals(listOf("name", "role"), root.arr(PARTIES).item.properties.keys.sorted())
         assertEquals(emptyList<String>(), warnings)
     }
 
@@ -187,31 +211,31 @@ class SchemaTest {
         val (root, warnings) = inferSchema(
             listOf(
                 rep(
-                    "cases",
+                    CASES,
                     listOf(
                         field("ref"),
-                        rep("parties", listOf(field("\$parent.ref", listOf("\$parent.ref")), field("\$parent.note", listOf("\$parent.note")), field("\$root.top", listOf("\$root.top")))),
+                        rep(PARTIES, listOf(field("\$parent.ref", listOf("\$parent.ref")), field("\$parent.note", listOf("\$parent.note")), field("\$root.top", listOf("\$root.top")))),
                         repeat("rs_\$root.extras", listOf("\$root.extras"), listOf(field("x"))),
                     ),
                 ),
             ),
         )
-        val cases = root.arr("cases").item
-        assertEquals(listOf("note", "parties", "ref"), cases.properties.keys.sorted())
-        assertEquals(emptyList<String>(), cases.arr("parties").item.properties.keys.toList())
-        assertEquals("string", root.prop("top").kind)
-        assertEquals("array", root.prop("extras").kind)
-        assertEquals("string", root.arr("extras").item.prop("x").kind)
+        val cases = root.arr(CASES).item
+        assertEquals(listOf("note", PARTIES, "ref"), cases.properties.keys.sorted())
+        assertEquals(emptyList<String>(), cases.arr(PARTIES).item.properties.keys.toList())
+        assertEquals(STRING, root.prop("top").kind)
+        assertEquals(ARRAY, root.prop(EXTRAS).kind)
+        assertEquals(STRING, root.arr(EXTRAS).item.prop("x").kind)
         assertEquals(emptyList<String>(), warnings)
     }
 
     @Test
     fun `a filtered repeat opens a scope, so $parent in it is the enclosing scope and the rest of the filter is read per item`() {
-        val tree = listOf(repeat("rs_items.?[active]", listOf("items", "active"), listOf(field("\$parent.caseRef"), field("name"))))
+        val tree = listOf(repeat("rs_items.?[active]", listOf(ITEMS, "active"), listOf(field("\$parent.caseRef"), field("name"))))
         val (root, warnings, refs) = inferSchema(tree)
-        assertEquals(listOf("caseRef", "items"), root.properties.keys.sorted())
-        assertEquals(listOf("active", "name"), root.arr("items").item.properties.keys.sorted())
-        assertEquals(listOf(listOf("items", "items[].active"), listOf("caseRef"), listOf("items[].name")), paths(refs))
+        assertEquals(listOf(CASEREF, ITEMS), root.properties.keys.sorted())
+        assertEquals(listOf("active", "name"), root.arr(ITEMS).item.properties.keys.sorted())
+        assertEquals(listOf(listOf(ITEMS, "items[].active"), listOf(CASEREF), listOf("items[].name")), paths(refs))
         assertEquals(emptyList<String>(), warnings)
     }
 
@@ -228,9 +252,9 @@ class SchemaTest {
         val (root, warnings, refs) = inferSchema(
             listOf(field("items[0].x"), field("tags[1]"), rep("rows", listOf(field("\$this[0].x"), field("\$this.y")))),
         )
-        assertEquals("array", root.prop("items").kind)
-        assertEquals("string", root.arr("items").item.prop("x").kind)
-        assertEquals("array", root.prop("tags").kind)
+        assertEquals(ARRAY, root.prop(ITEMS).kind)
+        assertEquals(STRING, root.arr(ITEMS).item.prop("x").kind)
+        assertEquals(ARRAY, root.prop("tags").kind)
         assertEquals(listOf("y"), root.arr("rows").item.properties.keys.toList())
         assertEquals(listOf("\"\$this[0].x\" in \"rs_rows\" indexes something that is not a list; ignored."), warnings)
         assertEquals(listOf(listOf("items[].x"), listOf("tags"), listOf("rows"), listOf("rows[].y")), paths(refs))
@@ -239,11 +263,11 @@ class SchemaTest {
     @Test
     fun `a repeat over $this index 0 names the instruction and the repeat it sits in, and lists what it holds`() {
         val (root, warnings) = inferSchema(
-            listOf(rep("items", listOf(repeat("rs_\$this[0]", listOf("\$this[0]"), listOf(field("label")))))),
+            listOf(rep(ITEMS, listOf(repeat("rs_\$this[0]", listOf("\$this[0]"), listOf(field(LABEL)))))),
         )
-        assertEquals(emptyList<String>(), root.arr("items").item.properties.keys.toList())
+        assertEquals(emptyList<String>(), root.arr(ITEMS).item.properties.keys.toList())
         assertEquals(
-            listOf("\"\$this[0]\" in \"rs_items\" indexes something that is not a list; ignored.", unplacedWarning("rs_\$this[0]", "label")),
+            listOf("\"\$this[0]\" in \"rs_items\" indexes something that is not a list; ignored.", unplacedWarning("rs_\$this[0]", LABEL)),
             warnings,
         )
     }
@@ -290,7 +314,7 @@ class SchemaTest {
     @Test
     fun `a repeat nested in a repeat over rs_items index 0 adds no warning of its own`() {
         val (_, warnings) = inferSchema(
-            listOf(repeat("rs_items[0]", listOf("items[0]"), listOf(repeat("rs_sub", listOf("sub"), listOf(field("y")))))),
+            listOf(repeat("rs_items[0]", listOf(ITEMS_0), listOf(repeat("rs_sub", listOf("sub"), listOf(field("y")))))),
         )
         assertEquals(listOf("\"rs_items[0]\" repeats over an item of the list \"items\", and the schema doesn't model a list inside a list."), warnings)
     }
@@ -306,13 +330,13 @@ class SchemaTest {
                 repeat("rs_\$root . extras", listOf("\$root.extras"), listOf(field("\$this . id", listOf("\$this.id")))),
             ),
         )
-        assertEquals("boolean", root.prop("flag2").kind)
-        assertEquals("boolean", root.prop("flag3").kind)
+        assertEquals(BOOLEAN, root.prop("flag2").kind)
+        assertEquals(BOOLEAN, root.prop("flag3").kind)
         assertEquals("date", root.prop("d").kind)
         assertEquals("yyyy-MM-dd", (root.prop("d") as ScalarSchema).inputFormat)
-        assertEquals("string", root.prop("b").kind)
-        assertEquals("array", root.prop("extras").kind)
-        assertEquals("string", root.arr("extras").item.prop("id").kind)
+        assertEquals(STRING, root.prop("b").kind)
+        assertEquals(ARRAY, root.prop(EXTRAS).kind)
+        assertEquals(STRING, root.arr(EXTRAS).item.prop("id").kind)
     }
 
     @Test
@@ -331,8 +355,8 @@ class SchemaTest {
     fun `the error index paths are all schema paths, in every scope`() {
         val tree = listOf(
             field("a.b"),
-            rep("cases", listOf(rep("\$this.parties", listOf(field("\$parent.ref"), field("\$root.top"), field("\$this.n"))))),
-            repeat("rs_cases.?[x]", listOf("cases", "x"), listOf(field("\$parent.y"))),
+            rep(CASES, listOf(rep("\$this.parties", listOf(field("\$parent.ref"), field("\$root.top"), field("\$this.n"))))),
+            repeat("rs_cases.?[x]", listOf(CASES, "x"), listOf(field("\$parent.y"))),
         )
         val (root, _, refs) = inferSchema(tree)
         val known = nodePaths(root).toSet()
@@ -345,26 +369,26 @@ class SchemaTest {
         val (root, _, refs) = inferSchema(
             listOf(
                 cond(
-                    "cs_isEngland",
-                    listOf("isEngland"),
-                    listOf(elseIf("else_isWales", listOf("isWales"), listOf(field("w"))), elseIf("else_{n = 1}", listOf("n")), elseIf("else_", emptyList())),
+                    CS_ISENGLAND,
+                    listOf(ISENGLAND),
+                    listOf(elseIf("else_isWales", listOf(ISWALES), listOf(field("w"))), elseIf("else_{n = 1}", listOf("n")), elseIf("else_", emptyList())),
                 ),
             ),
         )
-        assertEquals("boolean", root.prop("isWales").kind)
-        assertEquals(listOf("else_isWales"), root.prop("isWales").controls)
-        assertEquals("string", root.prop("n").kind)
-        assertEquals(listOf(listOf("isEngland"), listOf("isWales"), listOf("w"), listOf("n")), paths(refs))
+        assertEquals(BOOLEAN, root.prop(ISWALES).kind)
+        assertEquals(listOf("else_isWales"), root.prop(ISWALES).controls)
+        assertEquals(STRING, root.prop("n").kind)
+        assertEquals(listOf(listOf(ISENGLAND), listOf(ISWALES), listOf("w"), listOf("n")), paths(refs))
     }
 
     @Test
     fun `refs hold only schema paths`() {
         val (root, _, refs) = inferSchema(
             listOf(
-                cond("cs_address", listOf("address")),
-                field("{address.line1}", listOf("address.line1")),
-                rep("items", listOf(field("{items.x}", listOf("items.x")))),
-                repeat("rs_items", listOf("items")),
+                cond("cs_address", listOf(ADDRESS)),
+                field("{address.line1}", listOf(ADDRESS_LINE1)),
+                rep(ITEMS, listOf(field("{items.x}", listOf("items.x")))),
+                repeat("rs_items", listOf(ITEMS)),
             ),
         )
         val known = nodePaths(root).toSet()
@@ -400,32 +424,32 @@ class SchemaTest {
 
     @Test
     fun `method arguments in an unnamed repeat are read in the enclosing scope, filter bodies per item`() {
-        val sub = inferSchema(listOf(repeat("rs_{items.subList(0, maxRows)}", listOf("items", "maxRows"))))
-        assertEquals(mapOf("items" to "array", "maxRows" to "string"), kinds(sub.root))
-        val mixed = inferSchema(listOf(repeat("rs_{items.?[kind == \$root.want].subList(0, max)}", listOf("items", "kind", "\$root.want", "max"))))
-        assertEquals(mapOf("items" to "array", "items[].kind" to "string", "want" to "string", "max" to "string"), kinds(mixed.root))
+        val sub = inferSchema(listOf(repeat("rs_{items.subList(0, maxRows)}", listOf(ITEMS, "maxRows"))))
+        assertEquals(mapOf(ITEMS to ARRAY, "maxRows" to STRING), kinds(sub.root))
+        val mixed = inferSchema(listOf(repeat("rs_{items.?[kind == \$root.want].subList(0, max)}", listOf(ITEMS, "kind", "\$root.want", "max"))))
+        assertEquals(mapOf(ITEMS to ARRAY, "items[].kind" to STRING, "want" to STRING, "max" to STRING), kinds(mixed.root))
     }
 
     @Test
     fun `a scalar read as a list warns the same way however it is spelled`() {
-        for (second in listOf(field("items[0].name"), rep("items"))) {
-            val (root, warnings) = inferSchema(listOf(cond("cs_items", listOf("items")), second))
-            assertEquals("array", root.prop("items").kind)
+        for (second in listOf(field(ITEMS_0_NAME), rep(ITEMS))) {
+            val (root, warnings) = inferSchema(listOf(cond("cs_items", listOf(ITEMS)), second))
+            assertEquals(ARRAY, root.prop(ITEMS).kind)
             assertEquals(emptyList<String>(), warnings)
         }
-        val (_, warnings) = inferSchema(listOf(field("items"), field("items[0].name")))
+        val (_, warnings) = inferSchema(listOf(field(ITEMS), field(ITEMS_0_NAME)))
         assertEquals(listOf("\"items\" is used as both string and a repeat; treated as a repeat."), warnings)
-        assertEquals(emptyList<String>(), inferSchema(listOf(cond("cs_{!isBlank(items)}", listOf("items")), field("items[0].name"))).warnings)
+        assertEquals(emptyList<String>(), inferSchema(listOf(cond("cs_{!isBlank(items)}", listOf(ITEMS)), field(ITEMS_0_NAME))).warnings)
     }
 
     @Test
     fun `a method call after a name in a filter body leaves the name per item`() {
-        val size = inferSchema(listOf(repeat("rs_{cases.?[parties.size() > 0]}", listOf("cases", "parties"))))
-        assertEquals(mapOf("cases" to "array", "cases[].parties" to "string"), kinds(size.root))
-        val equals = inferSchema(listOf(repeat("rs_{cases.?[type.equals('X')]}", listOf("cases", "type"))))
-        assertEquals(mapOf("cases" to "array", "cases[].type" to "string"), kinds(equals.root))
-        val outer = inferSchema(listOf(repeat("rs_{cases.subList(0, rows.size())}", listOf("cases", "rows"))))
-        assertEquals(mapOf("cases" to "array", "rows" to "string"), kinds(outer.root))
+        val size = inferSchema(listOf(repeat("rs_{cases.?[parties.size() > 0]}", listOf(CASES, PARTIES))))
+        assertEquals(mapOf(CASES to ARRAY, "cases[].parties" to STRING), kinds(size.root))
+        val equals = inferSchema(listOf(repeat("rs_{cases.?[type.equals('X')]}", listOf(CASES, "type"))))
+        assertEquals(mapOf(CASES to ARRAY, "cases[].type" to STRING), kinds(equals.root))
+        val outer = inferSchema(listOf(repeat("rs_{cases.subList(0, rows.size())}", listOf(CASES, "rows"))))
+        assertEquals(mapOf(CASES to ARRAY, "rows" to STRING), kinds(outer.root))
     }
 
     @Test
@@ -441,9 +465,9 @@ class SchemaTest {
     @Test
     fun `$parent in an unplaceable repeat reads the real enclosing scope, and names in a repeat header count`() {
         val (root, warnings) = inferSchema(
-            listOf(rep("cases", listOf(repeat("rs_{\$list}", emptyList(), listOf(field("\$parent.ref"), field("a")))))),
+            listOf(rep(CASES, listOf(repeat("rs_{\$list}", emptyList(), listOf(field("\$parent.ref"), field("a")))))),
         )
-        assertEquals(listOf("ref"), root.arr("cases").item.properties.keys.toList())
+        assertEquals(listOf("ref"), root.arr(CASES).item.properties.keys.toList())
         assertEquals(1, warnings.size)
         assertTrue(Regex("\\(a\\)").containsMatchIn(warnings[0]))
         val header = inferSchema(listOf(repeat("rs_{\$list.?[flag]}", listOf("flag"))))
@@ -452,16 +476,16 @@ class SchemaTest {
 
     @Test
     fun `refs keep an object or array path that a name widened`() {
-        val (_, _, refs) = inferSchema(listOf(cond("cs_address", listOf("address")), field("{address.line1}", listOf("address.line1"))))
-        assertEquals(listOf(listOf("address"), listOf("address.line1")), paths(refs))
+        val (_, _, refs) = inferSchema(listOf(cond("cs_address", listOf(ADDRESS)), field("{address.line1}", listOf(ADDRESS_LINE1))))
+        assertEquals(listOf(listOf(ADDRESS), listOf(ADDRESS_LINE1)), paths(refs))
     }
 
     @Test
     fun `a condition on an indexed name records its control on the list`() {
-        val (root) = inferSchema(listOf(cond("cs_items[0]", listOf("items[0]"))))
-        assertEquals(listOf("cs_items[0]"), root.prop("items").controls)
-        val expr = inferSchema(listOf(cond("cs_{items[0] == 1}", listOf("items[0]"))))
-        assertEquals(listOf("cs_{items[0] == 1}"), expr.root.prop("items").controls)
+        val (root) = inferSchema(listOf(cond("cs_items[0]", listOf(ITEMS_0))))
+        assertEquals(listOf("cs_items[0]"), root.prop(ITEMS).controls)
+        val expr = inferSchema(listOf(cond("cs_{items[0] == 1}", listOf(ITEMS_0))))
+        assertEquals(listOf("cs_{items[0] == 1}"), expr.root.prop(ITEMS).controls)
     }
 
     @Test
@@ -471,13 +495,13 @@ class SchemaTest {
         assertEquals("x", resolveRef(listOf("", "a[]"), "\$parent.x"))
         assertEquals("a[].x", resolveRef(listOf("", "a[]"), "\$this.x"))
         val (root) = inferSchema(listOf(rep("a", listOf(field("\$thisIsMine.x"), field("\$parentCase.x")))))
-        assertEquals(mapOf("a" to "array"), kinds(root))
+        assertEquals(mapOf("a" to ARRAY), kinds(root))
     }
 
     @Test
     fun `a repeat over an indexed element marks the list, warns, and treats the children as unplaceable`() {
-        val (root, warnings) = inferSchema(listOf(repeat("rs_items[0]", listOf("items[0]"), listOf(field("x")))))
-        assertEquals(mapOf("items" to "array"), kinds(root))
+        val (root, warnings) = inferSchema(listOf(repeat("rs_items[0]", listOf(ITEMS_0), listOf(field("x")))))
+        assertEquals(mapOf(ITEMS to ARRAY), kinds(root))
         assertEquals(listOf("\"rs_items[0]\" repeats over an item of the list \"items\", and the schema doesn't model a list inside a list."), warnings)
     }
 
@@ -490,11 +514,11 @@ class SchemaTest {
 
     @Test
     fun `a later date use that names an input format fills one the first left out, and never removes one`() {
-        val named = inferSchema(listOf(field("{dateFormat(d,'d MMMM yyyy')}", listOf("d")), field("{dateFormat(d,'d MMM','dd/MM/yyyy')}", listOf("d"))))
-        assertEquals("dd/MM/yyyy", (named.root.prop("d") as ScalarSchema).inputFormat)
+        val named = inferSchema(listOf(field(DATEFORMAT_D_D_MMMM_YYYY, listOf("d")), field("{dateFormat(d,'d MMM','dd/MM/yyyy')}", listOf("d"))))
+        assertEquals(DD_MM_YYYY, (named.root.prop("d") as ScalarSchema).inputFormat)
         assertEquals(emptyList<String>(), named.warnings)
-        val kept = inferSchema(listOf(field("{dateFormat(d,'d MMM','dd/MM/yyyy')}", listOf("d")), field("{dateFormat(d,'d MMMM yyyy')}", listOf("d"))))
-        assertEquals("dd/MM/yyyy", (kept.root.prop("d") as ScalarSchema).inputFormat)
+        val kept = inferSchema(listOf(field("{dateFormat(d,'d MMM','dd/MM/yyyy')}", listOf("d")), field(DATEFORMAT_D_D_MMMM_YYYY, listOf("d"))))
+        assertEquals(DD_MM_YYYY, (kept.root.prop("d") as ScalarSchema).inputFormat)
     }
 
     @Test
@@ -504,22 +528,22 @@ class SchemaTest {
             inferSchema(listOf(cond("cr_hasRow", listOf("hasRow")))).root.prop("hasRow").toJson(),
         )
         assertEquals(
-            mapOf("rows" to "array", "rows[].a" to "string", "rows[].b" to "string"),
+            mapOf("rows" to ARRAY, "rows[].a" to STRING, "rows[].b" to STRING),
             kinds(inferSchema(listOf(rep("rows", listOf(field("a"))), rep("rows", listOf(field("b"))))).root),
         )
         assertEquals(
             mapOf(
-                "claim.parties" to "array",
-                "claim.parties[].name" to "string",
-                "claim.parties[].docs" to "array",
-                "claim.parties[].docs[].title" to "string",
+                "claim.parties" to ARRAY,
+                "claim.parties[].name" to STRING,
+                "claim.parties[].docs" to ARRAY,
+                "claim.parties[].docs[].title" to STRING,
             ),
             kinds(inferSchema(listOf(rep("claim.parties", listOf(field("name"), rep("docs", listOf(field("title"))))))).root),
         )
         assertTrue(inferSchema(listOf(Node("comment", "/* note */", emptyList()))).root.properties.isEmpty())
         val tested = inferSchema(listOf(cond("cs_rows", listOf("rows")), rep("rows", listOf(field("a"))), cond("cs_obj", listOf("obj")), field("obj.x")))
-        assertEquals("array", tested.root.prop("rows").kind)
-        assertEquals("object", tested.root.prop("obj").kind)
+        assertEquals(ARRAY, tested.root.prop("rows").kind)
+        assertEquals(OBJECT, tested.root.prop("obj").kind)
         assertEquals(emptyList<String>(), tested.warnings)
     }
 
@@ -532,7 +556,7 @@ class SchemaTest {
 
     @Test
     fun `the schema serialises to the JSON shape the webview reads`() {
-        val result = inferSchema(listOf(cond("cs_isEngland", listOf("isEngland")), rep("items", listOf(field("label")))))
+        val result = inferSchema(listOf(cond(CS_ISENGLAND, listOf(ISENGLAND)), rep(ITEMS, listOf(field(LABEL)))))
         assertEquals(
             json(
                 """{"root":{"kind":"object","controls":[],"notes":[],"properties":{

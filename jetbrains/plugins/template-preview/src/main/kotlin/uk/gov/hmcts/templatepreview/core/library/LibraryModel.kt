@@ -288,22 +288,25 @@ class LibraryModel(
             return
         }
         val unlisted = due.filter { !listings.containsKey(it.id) }.map { it.id }.toSet()
-        var failures = check(due, client, force)
+        val failures = retryUnauthorized(due, client, check(due, client, force), force)
+        reportFailures(failures, unlisted, force)
+    }
 
+    /** Rechecks the libraries the token was rejected for with a fresh one; returns [failures] with their outcome replaced. */
+    private fun retryUnauthorized(due: List<LibraryConfig>, client: GitHubClient, failures: Map<LibraryConfig, Throwable>, force: Boolean): Map<LibraryConfig, Throwable> {
         val unauthorized = due.filter { isUnauthorized(failures[it]) }
-        if (unauthorized.isNotEmpty()) {
-            reject(client)
-            val next = client()
-            if (next != null) {
-                val retried = check(unauthorized, next, force)
-                failures = (failures - unauthorized.toSet()) + retried
-                if (unauthorized.any { isUnauthorized(retried[it]) }) {
-                    reject(next)
-                    signedOut = true
-                }
-            }
+        if (unauthorized.isEmpty()) return failures
+        reject(client)
+        val next = client() ?: return failures
+        val retried = check(unauthorized, next, force)
+        if (unauthorized.any { isUnauthorized(retried[it]) }) {
+            reject(next)
+            signedOut = true
         }
+        return (failures - unauthorized.toSet()) + retried
+    }
 
+    private fun reportFailures(failures: Map<LibraryConfig, Throwable>, unlisted: Set<String>, force: Boolean) {
         val notify = LinkedHashMap<String, Throwable>()
         for ((library, failure) in failures) {
             if (!isConfigured(library)) continue

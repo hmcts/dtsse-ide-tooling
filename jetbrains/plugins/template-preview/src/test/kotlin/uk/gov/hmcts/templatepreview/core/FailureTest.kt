@@ -7,6 +7,13 @@ import uk.gov.hmcts.docmosis.InstructionNode
 import uk.gov.hmcts.docmosis.inferSchema
 import uk.gov.hmcts.docmosis.nodePaths
 
+private const val CASEREF = "caseRef"
+private const val CS_ADDRESS = "cs_address"
+private const val ITEMS = "items"
+private const val PARTIES = "parties"
+private const val WORD_DOCUMENT_XML = "word/document.xml"
+private const val NAME = "{name}"
+
 private const val BAD_EXPRESSION =
     "render failed (HTTP 400):\nUnable to evaluate field expression [status +]:Unexpected end in expression: status +: <<{status +}>> (word/document.xml, paragraph 2)\nTemplate merge failed\n"
 
@@ -14,7 +21,7 @@ private const val TWO_ERRORS =
     "render failed (HTTP 400):\nTemplate merge failed\nUnmatched ending tag \"es_\": <<es_>> (word/header1.xml, paragraph 2)\nError in expression:Expression is invalid.: <<status = \"A\">> (word/document.xml, word/document.xml, paragraph 2)\n"
 
 class FailureTest {
-    private fun failure(instruction: String) = RenderFailureLine("r", instruction, "word/document.xml", "paragraph 1")
+    private fun failure(instruction: String) = RenderFailureLine("r", instruction, WORD_DOCUMENT_XML, "paragraph 1")
 
     @Test
     fun `reads the reason, instruction, part and place from a dtsse-doc-render merge error`() {
@@ -23,7 +30,7 @@ class FailureTest {
                 RenderFailureLine(
                     "Unable to evaluate field expression [status +]:Unexpected end in expression: status +",
                     "{status +}",
-                    "word/document.xml",
+                    WORD_DOCUMENT_XML,
                     "paragraph 2",
                 ),
             ),
@@ -36,7 +43,7 @@ class FailureTest {
         assertEquals(
             listOf(
                 RenderFailureLine("Unmatched ending tag \"es_\"", "es_", "word/header1.xml", "paragraph 2"),
-                RenderFailureLine("Error in expression:Expression is invalid.", "status = \"A\"", "word/document.xml", "word/document.xml, paragraph 2"),
+                RenderFailureLine("Error in expression:Expression is invalid.", "status = \"A\"", WORD_DOCUMENT_XML, "word/document.xml, paragraph 2"),
             ),
             parseRenderFailures(TWO_ERRORS),
         )
@@ -59,7 +66,7 @@ class FailureTest {
             field("{status +}", listOf("status")),
             field("name"),
             cond("cs_{ready}", listOf("ready")),
-            rep("items", listOf(field("{dateFormat(due,'d MMMM yyyy','yyyy-MM-dd')}", listOf("due")))),
+            rep(ITEMS, listOf(field("{dateFormat(due,'d MMMM yyyy','yyyy-MM-dd')}", listOf("due")))),
             field("{dateFormat(issueDate,‘d MMMM yyyy’,‘dd-MM-yyyy’)}", listOf("issueDate")),
         )
     private val index = inferSchema(tree).refs
@@ -87,13 +94,13 @@ class FailureTest {
     private val scoped =
         inferSchema(
             listOf(
-                field("{caseRef}", listOf("caseRef")),
+                field("{caseRef}", listOf(CASEREF)),
                 rep(
-                    "parties",
+                    PARTIES,
                     listOf(
                         field("{\$root.caseRef}", listOf("\$root.caseRef")),
                         field("{\$this.role}", listOf("\$this.role")),
-                        field("{name}", listOf("name")),
+                        field(NAME, listOf("name")),
                         rep(
                             "addresses",
                             listOf(
@@ -113,21 +120,21 @@ class FailureTest {
 
     @Test
     fun `the error index resolves root from inside a repeat`() {
-        assertEquals(listOf("caseRef"), pathsFor("{\$root.caseRef}"))
+        assertEquals(listOf(CASEREF), pathsFor("{\$root.caseRef}"))
         assertEquals(listOf("court.name"), pathsFor("{\$root.court.name}"))
     }
 
     @Test
     fun `the error index resolves this and bare names to the current scope`() {
         assertEquals(listOf("parties[].role"), pathsFor("{\$this.role}"))
-        assertEquals(listOf("parties[].name"), pathsFor("{name}"))
+        assertEquals(listOf("parties[].name"), pathsFor(NAME))
         assertEquals(listOf("parties[].addresses[].line"), pathsFor("{\$this.line}"))
     }
 
     @Test
     fun `the error index resolves parent to the enclosing scope, and to the root at the top level`() {
         assertEquals(listOf("parties[].role"), pathsFor("{\$parent.role}"))
-        assertEquals(listOf("caseRef"), pathsFor("{\$parent.caseRef}"))
+        assertEquals(listOf(CASEREF), pathsFor("{\$parent.caseRef}"))
     }
 
     @Test
@@ -142,11 +149,11 @@ class FailureTest {
                     TestNode(
                         "repeat",
                         "rs_items.?[active]",
-                        listOf("items", "active"),
-                        listOf(field("{\$parent.caseRef}", listOf("\$parent.caseRef")), field("{name}", listOf("name"))),
+                        listOf(ITEMS, "active"),
+                        listOf(field("{\$parent.caseRef}", listOf("\$parent.caseRef")), field(NAME, listOf("name"))),
                     ),
                 ),
-            "an index on the current item" to listOf(rep("parties", listOf(field("{\$this[0].x}", listOf("\$this[0].x"))))),
+            "an index on the current item" to listOf(rep(PARTIES, listOf(field("{\$this[0].x}", listOf("\$this[0].x"))))),
             "spaced prefixes" to
                 listOf(
                     cond("cs_\$root . flag2", listOf("\$root . flag2")),
@@ -156,7 +163,7 @@ class FailureTest {
                 listOf(
                     rep(
                         "cases",
-                        listOf(rep("parties", listOf(field("{\$parent.ref}", listOf("\$parent.ref")), field("{\$root.top}", listOf("\$root.top"))))),
+                        listOf(rep(PARTIES, listOf(field("{\$parent.ref}", listOf("\$parent.ref")), field("{\$root.top}", listOf("\$root.top"))))),
                     ),
                 ),
             "an indexed name" to listOf(field("{items[0].name}", listOf("items[0].name")), field("{tags[1]}", listOf("tags[1]"))),
@@ -174,8 +181,8 @@ class FailureTest {
     @Test
     fun `reads parent in a filtered repeat as the enclosing scope`() {
         val refs = inferSchema(agreement.getValue("a filtered repeat")).refs
-        assertEquals(listOf("caseRef"), refs.first { it.text == "{\$parent.caseRef}" }.paths)
-        assertEquals(listOf("items[].name"), refs.first { it.text == "{name}" }.paths)
+        assertEquals(listOf(CASEREF), refs.first { it.text == "{\$parent.caseRef}" }.paths)
+        assertEquals(listOf("items[].name"), refs.first { it.text == NAME }.paths)
     }
 
     @Test
@@ -187,13 +194,13 @@ class FailureTest {
     @Test
     fun `keeps the control of a condition on an indexed name`() {
         val root = inferSchema(listOf(cond("cs_items[0]", listOf("items[0]")))).root
-        assertEquals(listOf("cs_items[0]"), root.properties["items"]?.controls)
+        assertEquals(listOf("cs_items[0]"), root.properties[ITEMS]?.controls)
     }
 
     private val withSchema =
         inferSchema(
             listOf(
-                cond("cs_address", listOf("address")),
+                cond(CS_ADDRESS, listOf("address")),
                 field("{address.line1}", listOf("address.line1")),
                 cond("cs_rows", listOf("rows"), listOf(rep("rows", listOf(field("{a}", listOf("a")))))),
             ),
@@ -201,7 +208,7 @@ class FailureTest {
 
     @Test
     fun `marks the leaf fields under an object that an instruction reads`() {
-        assertEquals(listOf("address.line1"), fieldsForFailure(failure("cs_address"), withSchema.refs, withSchema.root))
+        assertEquals(listOf("address.line1"), fieldsForFailure(failure(CS_ADDRESS), withSchema.refs, withSchema.root))
     }
 
     @Test
@@ -211,6 +218,6 @@ class FailureTest {
 
     @Test
     fun `keeps an object path as it is without the schema`() {
-        assertEquals(listOf("address"), fieldsForFailure(failure("cs_address"), withSchema.refs))
+        assertEquals(listOf("address"), fieldsForFailure(failure(CS_ADDRESS), withSchema.refs))
     }
 }

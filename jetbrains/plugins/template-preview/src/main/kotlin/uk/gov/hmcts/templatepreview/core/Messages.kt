@@ -8,6 +8,10 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import uk.gov.hmcts.docmosis.ObjectSchema
 
+private const val MESSAGE = "message"
+private const val REQUEST = "request"
+private const val TEMPLATE = "template"
+
 data class TemplateInfo(val name: String, val schema: ObjectSchema, val warnings: List<String>) {
     fun toJson(): JsonObject =
         JsonObject(
@@ -29,14 +33,14 @@ object HostMessages {
     fun init(template: TemplateInfo, data: JsonObject, dataPath: String, workerUri: String, dev: Boolean): String =
         message(
             "init",
-            "template" to template.toJson(),
+            TEMPLATE to template.toJson(),
             "data" to data,
             "dataPath" to JsonPrimitive(dataPath),
             "workerUri" to JsonPrimitive(workerUri),
             "dev" to JsonPrimitive(dev),
         )
 
-    fun template(template: TemplateInfo): String = message("template", "template" to template.toJson())
+    fun template(template: TemplateInfo): String = message(TEMPLATE, TEMPLATE to template.toJson())
 
     fun data(data: JsonObject): String = message("data", "data" to data)
 
@@ -50,7 +54,7 @@ object HostMessages {
         message(
             "pdf",
             "seq" to JsonPrimitive(seq),
-            "request" to JsonPrimitive(request),
+            REQUEST to JsonPrimitive(request),
             "bytes" to JsonPrimitive(String(bytes, Charsets.ISO_8859_1)),
         )
 
@@ -58,8 +62,8 @@ object HostMessages {
         message(
             "renderError",
             "seq" to JsonPrimitive(seq),
-            "request" to JsonPrimitive(request),
-            "message" to JsonPrimitive(message),
+            REQUEST to JsonPrimitive(request),
+            MESSAGE to JsonPrimitive(message),
             "fields" to
                 JsonArray(
                     fields.map {
@@ -69,11 +73,11 @@ object HostMessages {
         )
 
     fun invalid(request: Int, issues: List<FieldIssue>): String =
-        message("invalid", "request" to JsonPrimitive(request), "issues" to JsonArray(issues.map { it.toJson() }))
+        message("invalid", REQUEST to JsonPrimitive(request), "issues" to JsonArray(issues.map { it.toJson() }))
 
-    fun info(text: String): String = message("info", "message" to JsonPrimitive(text))
+    fun info(text: String): String = message("info", MESSAGE to JsonPrimitive(text))
 
-    fun templateError(text: String): String = message("templateError", "message" to JsonPrimitive(text))
+    fun templateError(text: String): String = message("templateError", MESSAGE to JsonPrimitive(text))
 }
 
 /** The messages the webview sends to the host. */

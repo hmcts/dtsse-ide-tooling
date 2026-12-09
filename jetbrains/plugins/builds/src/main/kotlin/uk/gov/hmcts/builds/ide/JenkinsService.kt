@@ -38,6 +38,10 @@ class JenkinsService(private val project: Project) : Disposable {
     @Volatile
     private var warnedAuth = false
 
+    init {
+        ApplicationManager.getApplication().messageBus.connect(this).subscribe(BuildsSettings.CHANGED, BuildsSettings.Listener { invalidate() })
+    }
+
     fun onStateChange(parent: Disposable, listener: () -> Unit) {
         listeners.add(listener)
         Disposer.register(parent) { listeners.remove(listener) }
@@ -51,11 +55,12 @@ class JenkinsService(private val project: Project) : Disposable {
 
     /** Null when there are no credentials; the state is then [ServiceState.NO_CREDENTIALS]. Blocks: call off the EDT. */
     fun client(timeoutMs: Long? = null): JenkinsClient? {
-        val resolved = creds ?: CredentialStore.load(CftWorkspace.getInstance(project).root).also { creds = it }
+        val resolved = creds ?: CredentialStore.load(CftWorkspace.getInstance(project).root)
         if (resolved == null) {
             setState(ServiceState.NO_CREDENTIALS)
             return null
         }
+        creds = resolved
         baseUrl = resolved.url
         if (timeoutMs != null) return JenkinsClient(resolved.url, resolved.username, resolved.token, timeoutMs = timeoutMs)
         return cached ?: JenkinsClient(resolved.url, resolved.username, resolved.token).also { cached = it }
@@ -77,8 +82,8 @@ class JenkinsService(private val project: Project) : Disposable {
 
     fun markReady() = setState(ServiceState.READY)
 
-    /** Asks for credentials. Returns true when they were stored. Must run on the EDT. */
-    fun promptForCredentials(): Boolean {
+    /** Asks for credentials. Returns true when they were stored; [onSaved] runs once they are saved and the service invalidated. Must run on the EDT. */
+    fun promptForCredentials(onSaved: () -> Unit = {}): Boolean {
         val dialog = CredentialsDialog(project, BuildsSettings.getInstance().state.jenkinsUrl, CredentialStore.storedUsername().orEmpty())
         if (!dialog.showAndGet()) return false
         ApplicationManager.getApplication().executeOnPooledThread {
@@ -86,6 +91,7 @@ class JenkinsService(private val project: Project) : Disposable {
             invalidate()
             markReady()
             BuildsSettings.getInstance().notifyChanged()
+            onSaved()
         }
         return true
     }

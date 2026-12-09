@@ -16,6 +16,8 @@ import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
+private const val INVALID = "invalid"
+
 class PreviewControllerTest {
     @TempDir lateinit var root: Path
 
@@ -95,8 +97,8 @@ class PreviewControllerTest {
         render(1, """{"d":"01/02/2020"}""")
         until("the first render to start") { "rendering" in types() }
         render(2, """{"d":"nonsense"}""")
-        until("the refusal") { "invalid" in types() }
-        assertEquals(2, request("invalid"))
+        until("the refusal") { INVALID in types() }
+        assertEquals(2, request(INVALID))
         Thread.sleep(500)
         assertTrue("pdf" !in types())
         assertTrue("renderError" !in types())
@@ -121,7 +123,7 @@ class PreviewControllerTest {
     fun `renders a date-time in a date whose template names no input format`() {
         start(0)
         render(1, """{"served":"2024-05-01T10:00:00"}""")
-        until("a result") { "invalid" in types() || "pdf" in types() }
+        until("a result") { INVALID in types() || "pdf" in types() }
         assertTrue("pdf" in types())
     }
 

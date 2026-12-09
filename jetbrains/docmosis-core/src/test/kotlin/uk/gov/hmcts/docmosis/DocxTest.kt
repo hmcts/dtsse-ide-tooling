@@ -11,6 +11,12 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
+private const val AMOUNT = "amount"
+private const val CONDITION = "condition"
+private const val NOTES = "notes"
+private const val WORD_DOCUMENT_XML = "word/document.xml"
+private const val WORD_HEADER1_XML = "word/header1.xml"
+
 private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 private fun p(vararg runs: String) = "<w:p>${runs.joinToString("") { "<w:r><w:t xml:space=\"preserve\">${esc(it)}</w:t></w:r>" }}</w:p>"
@@ -43,9 +49,9 @@ internal val DOCUMENT =
         p("<</* reviewer note */>>"),
     )
 internal val HEADER = doc(p("<<op:headerTitle>>"))
-internal val TEMPLATE = Template("", listOf(TemplatePart("word/document.xml", DOCUMENT), TemplatePart("word/header1.xml", HEADER)))
+internal val TEMPLATE = Template("", listOf(TemplatePart(WORD_DOCUMENT_XML, DOCUMENT), TemplatePart(WORD_HEADER1_XML, HEADER)))
 
-private fun single(xml: String) = Template("", listOf(TemplatePart("word/document.xml", xml)))
+private fun single(xml: String) = Template("", listOf(TemplatePart(WORD_DOCUMENT_XML, xml)))
 
 private data class Sum(val type: String, val text: String, val dataRefs: List<String>, val row: Boolean, val children: List<Sum>)
 
@@ -78,16 +84,16 @@ class DocxTest {
     @Test
     fun `instructionTree nests blocks, puts the else branch under its condition and derives dataRefs`() {
         val (body, header) = Docx.instructionTree(TEMPLATE)
-        assertEquals("word/document.xml", body.part)
+        assertEquals(WORD_DOCUMENT_XML, body.part)
         val expected =
             listOf(
                 f("caseRef", "caseRef"),
                 f("{dateFormat(issueDate,'d MMMM yyyy','yyyy-MM-dd')}", "issueDate"),
                 Sum(
-                    "condition", "cs_{!isBlank(notes)}", listOf("notes"), false,
-                    listOf(f("notes", "notes"), Sum("else", "else", emptyList(), false, listOf(f("claimant", "claimant")))),
+                    CONDITION, "cs_{!isBlank(notes)}", listOf(NOTES), false,
+                    listOf(f(NOTES, NOTES), Sum("else", "else", emptyList(), false, listOf(f("claimant", "claimant")))),
                 ),
-                Sum("condition", "cr_showAmount", listOf("showAmount"), true, listOf(f("amount", "amount"))),
+                Sum(CONDITION, "cr_showAmount", listOf("showAmount"), true, listOf(f(AMOUNT, AMOUNT))),
                 Sum(
                     "repeat", "rr_items", listOf("items"), true,
                     listOf(f("label", "label"), f("{items.size() > 1 && ‘x’ != kind}", "items", "kind")),
@@ -96,7 +102,7 @@ class DocxTest {
                     "repeat", "rs_parties", listOf("parties"), false,
                     listOf(
                         f("name", "name"),
-                        Sum("condition", "cs_{address != null}", listOf("address"), false, listOf(f("address.line1", "address.line1"))),
+                        Sum(CONDITION, "cs_{address != null}", listOf("address"), false, listOf(f("address.line1", "address.line1"))),
                     ),
                 ),
                 Sum("comment", "/* reviewer note */", emptyList(), false, emptyList()),
@@ -109,7 +115,7 @@ class DocxTest {
     fun `tree nodes carry their location and a block its end`() {
         val (body) = Docx.instructionTree(TEMPLATE)
         val amount = body.children[3]
-        assertEquals(NodeLocation("word/document.xml", 8, "p8 t1.r1.c1", listOf(CellRef(1, 1, 1))), amount.location)
+        assertEquals(NodeLocation(WORD_DOCUMENT_XML, 8, "p8 t1.r1.c1", listOf(CellRef(1, 1, 1))), amount.location)
         assertEquals("p12 t1.r3.c1", amount.end!!.label)
         assertEquals("", amount.children[0].fieldKind)
         assertEquals("expression", body.children[1].fieldKind)
@@ -121,7 +127,7 @@ class DocxTest {
         assertEquals(listOf("x"), Docx.dataRefs("cs_{!isBlank(x)}"))
         assertEquals(listOf("x"), Docx.dataRefs("{x != null}"))
         assertEquals(listOf("a", "b", "c", "d"), Docx.dataRefs("{a == ‘Yes’ || b == “No” || c == \"z\" || d == true}"))
-        assertEquals(listOf("amount"), Docx.dataRefs("{\$total + amount * 2}"))
+        assertEquals(listOf(AMOUNT), Docx.dataRefs("{\$total + amount * 2}"))
         assertEquals(listOf("price"), Docx.dataRefs("\$total = price"))
         assertEquals(listOf("rows[0].value"), Docx.dataRefs("rows[0].value"))
         assertEquals(emptyList<String>(), Docx.dataRefs("es_"))
@@ -144,14 +150,14 @@ class DocxTest {
     }
 
     private val names =
-        listOf("[Content_Types].xml", "_rels/.rels", "word/_rels/document.xml.rels", "word/document.xml", "word/header1.xml", "word/media/image1.png")
+        listOf("[Content_Types].xml", "_rels/.rels", "word/_rels/document.xml.rels", WORD_DOCUMENT_XML, WORD_HEADER1_XML, "word/media/image1.png")
 
     private fun writeSource(src: Path) {
         write(src.resolve("[Content_Types].xml"), CONTENT_TYPES)
         write(src.resolve("_rels/.rels"), RELS)
         write(src.resolve("word/_rels/document.xml.rels"), RELS)
-        write(src.resolve("word/document.xml"), DOCUMENT)
-        write(src.resolve("word/header1.xml"), HEADER)
+        write(src.resolve(WORD_DOCUMENT_XML), DOCUMENT)
+        write(src.resolve(WORD_HEADER1_XML), HEADER)
         Files.createDirectories(src.resolve("word/media"))
         Files.write(src.resolve("word/media/image1.png"), byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0, 1, 2, 3))
     }
@@ -175,7 +181,7 @@ class DocxTest {
     fun `an entry that inflates past its declared size is refused`(@TempDir tmp: Path) {
         val file = tmp.resolve("bomb.docx")
         java.util.zip.ZipOutputStream(Files.newOutputStream(file)).use { zip ->
-            zip.putNextEntry(java.util.zip.ZipEntry("word/document.xml"))
+            zip.putNextEntry(java.util.zip.ZipEntry(WORD_DOCUMENT_XML))
             zip.write(ByteArray(1_000_000) { ' '.code.toByte() })
             zip.closeEntry()
         }

@@ -23,6 +23,9 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import javax.net.ssl.SSLException
 
+private const val ENOTFOUND = "ENOTFOUND"
+private const val FETCH_FAILED = "fetch failed"
+
 // Renders a Docmosis template file on the hosted dtsse-doc-render.
 //
 // renderFile returns the rendered bytes or throws RenderError (the service refused, or returned something
@@ -179,11 +182,11 @@ object JdkRenderTransport : RenderTransport {
         fun detail(t: Throwable) = t.message ?: t.javaClass.simpleName
         chain.firstOrNull { it is HttpTimeoutException }?.let { return TransportException(detail(it), timedOut = true, cause = e) }
         chain.firstOrNull { it is UnknownHostException || it is UnresolvedAddressException }
-            ?.let { return TransportException("fetch failed", "ENOTFOUND", detail(it), cause = e) }
-        chain.firstOrNull { it is ConnectException }?.let { return TransportException("fetch failed", "ECONNREFUSED", detail(it), cause = e) }
+            ?.let { return TransportException(FETCH_FAILED, ENOTFOUND, detail(it), cause = e) }
+        chain.firstOrNull { it is ConnectException }?.let { return TransportException(FETCH_FAILED, "ECONNREFUSED", detail(it), cause = e) }
         chain.firstOrNull { it is SSLException }
             ?.let { return TransportException("fetch failed", "ERR_TLS_${it.javaClass.simpleName.uppercase()}", detail(it), cause = e) }
-        return TransportException("fetch failed", "ECONNRESET", detail(chain.last()), cause = e)
+        return TransportException(FETCH_FAILED, "ECONNRESET", detail(chain.last()), cause = e)
     }
 }
 
@@ -251,13 +254,13 @@ private fun failureLines(bytes: ByteArray): FailureLines {
 }
 
 private val TLS_CODE = Regex("^(ERR_TLS_|ERR_SSL_|UNABLE_TO_|CERT_|SELF_SIGNED_CERT_|DEPTH_ZERO_SELF_SIGNED_CERT)")
-private val UNREACHABLE_CODES = setOf("ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ETIMEDOUT", "EHOSTUNREACH", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT")
+private val UNREACHABLE_CODES = setOf(ENOTFOUND, "EAI_AGAIN", "ECONNREFUSED", "ETIMEDOUT", "EHOSTUNREACH", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT")
 private val SOCKET_CODES = setOf("UND_ERR_SOCKET", "ECONNRESET")
 
 private fun networkFailure(e: TransportException, url: String, host: String): RenderUnreachable? {
     val code = e.code
     if (e.timedOut) return RenderUnreachable("request to $url timed out", url = url, cause = e)
-    if (code == "ENOTFOUND" || code == "EAI_AGAIN") return RenderUnreachable("cannot resolve $host ($code)", url = url, code = code, cause = e)
+    if (code == ENOTFOUND || code == "EAI_AGAIN") return RenderUnreachable("cannot resolve $host ($code)", url = url, code = code, cause = e)
     if (code in UNREACHABLE_CODES) return RenderUnreachable("cannot reach $url ($code)", url = url, code = code, cause = e)
     if (code != null && (TLS_CODE.containsMatchIn(code) || code in SOCKET_CODES)) {
         val detail = if (!e.causeMessage.isNullOrEmpty() && e.causeMessage != code) "$code: ${e.causeMessage}" else code
@@ -279,16 +282,18 @@ private fun failureDetail(e: TransportException): String {
 
 private class ServiceUrl(val text: String, val host: String)
 
+private fun invalidUrl(text: String) = RenderOptionError("the service URL is not a valid URL: $text")
+
 private fun serviceUrl(url: String?, env: (String) -> String?): ServiceUrl {
     val text = url?.takeIf { it.isNotEmpty() } ?: env("DOC_RENDER_URL")?.takeIf { it.isNotEmpty() } ?: DEFAULT_URL
     val parsed = try {
         URI(text)
     } catch (_: Exception) {
-        throw RenderOptionError("the service URL is not a valid URL: $text")
+        throw invalidUrl(text)
     }
-    val scheme = parsed.scheme ?: throw RenderOptionError("the service URL is not a valid URL: $text")
+    val scheme = parsed.scheme ?: throw invalidUrl(text)
     if (scheme != "http" && scheme != "https") throw RenderOptionError("the service URL must start with http:// or https://: $text")
-    val host = parsed.rawAuthority?.takeIf { it.isNotEmpty() } ?: throw RenderOptionError("the service URL is not a valid URL: $text")
+    val host = parsed.rawAuthority?.takeIf { it.isNotEmpty() } ?: throw invalidUrl(text)
     return ServiceUrl(text.trimEnd('/'), host)
 }
 
@@ -315,14 +320,7 @@ fun renderFile(options: RenderOptions): RenderResult {
     )
 
     if (options.signal?.isCancelled == true) throw RenderCancelled()
-    val response = try {
-        options.transport.send(request, options.signal, TIMEOUT_MS)
-    } catch (e: RenderCancelled) {
-        throw e
-    } catch (e: TransportException) {
-        if (options.signal?.isCancelled == true) throw RenderCancelled()
-        throw networkFailure(e, target.text, target.host) ?: RenderError("request to ${target.text} failed: ${failureDetail(e)}")
-    }
+    val response = sendRequest(options, request, target)
 
     val bytes = response.bytes
     val contentType = response.contentType ?: ""
@@ -342,3 +340,13 @@ fun renderFile(options: RenderOptions): RenderResult {
     }
     return RenderResult(bytes, contentType, format)
 }
+
+private fun sendRequest(options: RenderOptions, request: RenderRequest, target: ServiceUrl): RenderResponse =
+    try {
+        options.transport.send(request, options.signal, TIMEOUT_MS)
+    } catch (e: RenderCancelled) {
+        throw e
+    } catch (e: TransportException) {
+        if (options.signal?.isCancelled == true) throw RenderCancelled()
+        throw networkFailure(e, target.text, target.host) ?: RenderError("request to ${target.text} failed: ${failureDetail(e)}")
+    }

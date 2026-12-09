@@ -4,6 +4,7 @@ import com.intellij.credentialStore.CredentialAttributes
 import com.intellij.credentialStore.generateServiceName
 import com.intellij.ide.passwordSafe.PasswordSafe
 import com.intellij.util.EnvironmentUtil
+import uk.gov.hmcts.ide.common.resolveExecutable
 import uk.gov.hmcts.templatepreview.core.library.ProcessRunner
 import uk.gov.hmcts.templatepreview.core.library.TokenProvider
 import uk.gov.hmcts.templatepreview.core.library.TokenSource
@@ -24,6 +25,8 @@ object CredentialStore {
             TokenProvider(TokenSource.ENV) {
                 listOf("GITHUB_TOKEN", "GH_TOKEN").firstNotNullOfOrNull { EnvironmentUtil.getValue(it)?.takeIf(String::isNotBlank) }
             },
-            TokenProvider(TokenSource.GH) { ghToken(run = ProcessRunner(EnvironmentUtil.getEnvironmentMap())) },
+            TokenProvider(TokenSource.GH) {
+                ghToken(resolveExecutable("gh", EnvironmentUtil.getValue("PATH")) ?: "gh", ProcessRunner(EnvironmentUtil.getEnvironmentMap()))
+            },
         )
 }

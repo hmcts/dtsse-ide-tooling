@@ -16,6 +16,12 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.Executors
 
+private const val ON_MAIN = "on main"
+private const val ON_RELEASE = "on release"
+private const val RELEASE_2 = "release/2"
+private const val VERSION_ONE = "version one"
+private const val VERSION_TWO = "version two"
+
 class LibraryBlobCacheTest {
     @TempDir lateinit var root: Path
 
@@ -35,14 +41,14 @@ class LibraryBlobCacheTest {
     @Test
     fun `downloads on a miss to a path fixed by repo, ref and path, then serves hits without downloading`() {
         val cache = BlobCache(root)
-        val v1 = tpl("version one")
+        val v1 = tpl(VERSION_ONE)
         var downloads = 0
-        val download = { downloads++; bytes("version one") }
+        val download = { downloads++; bytes(VERSION_ONE) }
 
         val first = cache.ensure(letters, v1, download)
         assertEquals(root.resolve("libraries/acme/letters/default/forms/sub/A.docx"), first.file)
         assertTrue(first.downloaded)
-        assertEquals("version one", Files.readString(first.file))
+        assertEquals(VERSION_ONE, Files.readString(first.file))
 
         val again = BlobCache(root).ensure(letters, v1, download)
         assertEquals(first.file, again.file)
@@ -54,21 +60,21 @@ class LibraryBlobCacheTest {
     @Test
     fun `keeps a copy per ref, so two libraries on one repo at different refs keep their own versions`() {
         val cache = BlobCache(root)
-        val main = cache.ensure(letters, tpl("on main")) { bytes("on main") }
-        val release = cache.ensure(at("release"), tpl("on release")) { bytes("on release") }
+        val main = cache.ensure(letters, tpl(ON_MAIN)) { bytes(ON_MAIN) }
+        val release = cache.ensure(at("release"), tpl(ON_RELEASE)) { bytes(ON_RELEASE) }
         assertNotEquals(main.file, release.file)
-        assertEquals("on main", Files.readString(main.file))
-        assertEquals("on release", Files.readString(release.file))
-        assertEquals(main.file, cache.cached(letters, tpl("on main")))
-        assertEquals(release.file, cache.cached(at("release"), tpl("on release")))
+        assertEquals(ON_MAIN, Files.readString(main.file))
+        assertEquals(ON_RELEASE, Files.readString(release.file))
+        assertEquals(main.file, cache.cached(letters, tpl(ON_MAIN)))
+        assertEquals(release.file, cache.cached(at("release"), tpl(ON_RELEASE)))
     }
 
     @Test
     fun `gives each ref one folder of its own`() {
         val cache = BlobCache(Path.of("/store"))
         assertNotEquals(cache.file(at("a/b"), "c.docx"), cache.file(at("a"), "b/c.docx"))
-        assertFalse('/' in refFolder("release/2"))
-        assertEquals(refFolder("release/2"), refFolder("release/2"))
+        assertFalse('/' in refFolder(RELEASE_2))
+        assertEquals(refFolder(RELEASE_2), refFolder(RELEASE_2))
         assertNotEquals(refFolder("Main"), refFolder("main"))
         assertNotEquals(refFolder("a/b"), refFolder("a_b"))
         assertNotEquals(refFolder("default"), refFolder(null))
@@ -78,33 +84,33 @@ class LibraryBlobCacheTest {
     @Test
     fun `replaces a stale copy in place when the listed blob changes`() {
         val cache = BlobCache(root)
-        val first = cache.ensure(at("release/2"), tpl("version one")) { bytes("version one") }
-        val v2 = tpl("version two")
-        assertNull(cache.cached(at("release/2"), v2))
-        val second = cache.ensure(at("release/2"), v2) { bytes("version two") }
+        val first = cache.ensure(at(RELEASE_2), tpl(VERSION_ONE)) { bytes(VERSION_ONE) }
+        val v2 = tpl(VERSION_TWO)
+        assertNull(cache.cached(at(RELEASE_2), v2))
+        val second = cache.ensure(at(RELEASE_2), v2) { bytes(VERSION_TWO) }
         assertEquals(first.file, second.file)
         assertTrue(second.downloaded)
-        assertEquals("version two", Files.readString(second.file))
+        assertEquals(VERSION_TWO, Files.readString(second.file))
         assertEquals(listOf("A.docx"), Files.list(second.file.parent).use { s -> s.map { it.fileName.toString() }.toList() })
     }
 
     @Test
     fun `downloads again when the cached file has gone`() {
         val cache = BlobCache(root)
-        val v1 = tpl("version one")
-        val file = cache.ensure(letters, v1) { bytes("version one") }.file
+        val v1 = tpl(VERSION_ONE)
+        val file = cache.ensure(letters, v1) { bytes(VERSION_ONE) }.file
         Files.delete(file)
         assertNull(cache.cached(letters, v1))
-        assertEquals(file, cache.ensure(letters, v1) { bytes("version one") }.file)
+        assertEquals(file, cache.ensure(letters, v1) { bytes(VERSION_ONE) }.file)
     }
 
     @Test
     fun `rejects a download that doesn't match the listed blob and keeps the old copy`() {
         val cache = BlobCache(root)
-        val file = cache.ensure(letters, tpl("version one")) { bytes("version one") }.file
-        val error = assertThrows<IllegalStateException> { cache.ensure(letters, tpl("version two")) { bytes("truncated") } }
+        val file = cache.ensure(letters, tpl(VERSION_ONE)) { bytes(VERSION_ONE) }.file
+        val error = assertThrows<IllegalStateException> { cache.ensure(letters, tpl(VERSION_TWO)) { bytes("truncated") } }
         assertTrue("doesn't match" in error.message!!)
-        assertEquals("version one", Files.readString(file))
+        assertEquals(VERSION_ONE, Files.readString(file))
     }
 
     @Test
@@ -125,8 +131,8 @@ class LibraryBlobCacheTest {
     fun `parses the manifest once while it is unchanged, and again after another window replaces it`() {
         var reads = 0
         val cache = BlobCache(root) { reads++; readJson(it) }
-        val v1 = tpl("version one")
-        cache.ensure(letters, v1) { bytes("version one") }
+        val v1 = tpl(VERSION_ONE)
+        cache.ensure(letters, v1) { bytes(VERSION_ONE) }
         reads = 0
 
         repeat(3) { assertFalse(cache.ensure(letters, v1) { bytes("never") }.downloaded) }

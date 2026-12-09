@@ -17,6 +17,11 @@ import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 
+private const val GIT_TREES = "/git/trees/"
+private const val REPOS_ACME_LETTERS_COMMITS_HEAD = "/repos/acme/letters/commits/HEAD"
+private const val REPOS_ACME_LETTERS_GIT_TREES_C1_RECURSIVE_1 = "/repos/acme/letters/git/trees/c1?recursive=1"
+private const val FORMS_A_DOCX = "forms/A.docx"
+
 class LibraryIndexStoreTest {
     @TempDir lateinit var dir: Path
 
@@ -28,14 +33,14 @@ class LibraryIndexStoreTest {
     private class Repo {
         @Volatile var sha = "c1"
 
-        @Volatile var files = listOf(blobEntry("forms/A.docx", "a"))
+        @Volatile var files = listOf(blobEntry(FORMS_A_DOCX, "a"))
         val http =
             FakeHttp(
                 mapOf(
-                    "/repos/acme/letters/commits/HEAD" to { call ->
+                    REPOS_ACME_LETTERS_COMMITS_HEAD to { call ->
                         if (call.headers["if-none-match"] == "\"$sha\"") response(304) else response(200, sha, mapOf("etag" to "\"$sha\""))
                     },
-                    "/repos/acme/letters/git/trees/c1?recursive=1" to { tree("t1", false, *files.toTypedArray()) },
+                    REPOS_ACME_LETTERS_GIT_TREES_C1_RECURSIVE_1 to { tree("t1", false, *files.toTypedArray()) },
                     "/repos/acme/letters/git/trees/c2?recursive=1" to { tree("t2", false, *files.toTypedArray()) },
                 ),
             )
@@ -51,13 +56,13 @@ class LibraryIndexStoreTest {
         assertEquals(JsonPrimitive("c1"), saved["commit"])
         assertEquals(JsonPrimitive("\"c1\""), saved["etag"])
         assertEquals(JsonPrimitive(1000), saved["checkedAt"])
-        assertEquals(listOf(Template("forms/A.docx", "a", 100)), LibraryIndex.fromJson(saved)!!.templates)
+        assertEquals(listOf(Template(FORMS_A_DOCX, "a", 100)), LibraryIndex.fromJson(saved)!!.templates)
     }
 
     @Test
     fun `loads the saved listing in a new session without the network`() {
         store().revalidate(library, Repo().client).await()
-        assertEquals(listOf("forms/A.docx"), store().load(library)?.templates?.map { it.path })
+        assertEquals(listOf(FORMS_A_DOCX), store().load(library)?.templates?.map { it.path })
     }
 
     @Test
@@ -82,23 +87,23 @@ class LibraryIndexStoreTest {
         val store = store({ now })
         val repo = Repo()
         store.revalidate(library, repo.client).await()
-        assertEquals(1, repo.http.count("/git/trees/"))
+        assertEquals(1, repo.http.count(GIT_TREES))
 
         now += MIN_CHECK_INTERVAL_MS
         val unchanged = store.revalidate(library, repo.client).await()
         assertTrue(unchanged.checked)
         assertFalse(unchanged.changed)
         assertEquals(now, unchanged.index.checkedAt)
-        assertEquals(1, repo.http.count("/git/trees/"))
+        assertEquals(1, repo.http.count(GIT_TREES))
 
         repo.sha = "c2"
-        repo.files = listOf(blobEntry("forms/A.docx", "a2"), blobEntry("forms/B.docx", "b"))
+        repo.files = listOf(blobEntry(FORMS_A_DOCX, "a2"), blobEntry("forms/B.docx", "b"))
         now += MIN_CHECK_INTERVAL_MS
         val moved = store.revalidate(library, repo.client).await()
         assertTrue(moved.checked && moved.changed)
         assertEquals("c2", moved.index.commit)
         assertEquals(listOf("a2", "b"), moved.index.templates.map { it.sha })
-        assertEquals(2, repo.http.count("/git/trees/"))
+        assertEquals(2, repo.http.count(GIT_TREES))
     }
 
     @Test
@@ -108,8 +113,8 @@ class LibraryIndexStoreTest {
         val http =
             FakeHttp(
                 mapOf(
-                    "/repos/acme/letters/commits/HEAD" to { response(200, "c1", mapOf("etag" to etag)) },
-                    "/repos/acme/letters/git/trees/c1?recursive=1" to { tree("t1", false) },
+                    REPOS_ACME_LETTERS_COMMITS_HEAD to { response(200, "c1", mapOf("etag" to etag)) },
+                    REPOS_ACME_LETTERS_GIT_TREES_C1_RECURSIVE_1 to { tree("t1", false) },
                 ),
             )
         val client = GitHubClient(http, "tok")
@@ -118,7 +123,7 @@ class LibraryIndexStoreTest {
         val result = store.revalidate(library, client, force = true).await()
         assertFalse(result.changed)
         assertEquals("\"two\"", result.index.etag)
-        assertEquals(1, http.count("/git/trees/"))
+        assertEquals(1, http.count(GIT_TREES))
     }
 
     @Test
@@ -128,7 +133,7 @@ class LibraryIndexStoreTest {
             val store = store(executor = pool)
             val repo = Repo()
             val held = Gate()
-            repo.http.routes["/repos/acme/letters/commits/HEAD"] = { held.await(); response(200, "c1", mapOf("etag" to "\"c1\"")) }
+            repo.http.routes[REPOS_ACME_LETTERS_COMMITS_HEAD] = { assertTrue(held.await()); response(200, "c1", mapOf("etag" to "\"c1\"")) }
             val a = store.revalidate(library, repo.client)
             val b = store.revalidate(library, repo.client)
             assertSame(a, b)
@@ -149,13 +154,13 @@ class LibraryIndexStoreTest {
             val http =
                 FakeHttp(
                     mapOf(
-                        "/repos/acme/letters/commits/HEAD" to {
+                        REPOS_ACME_LETTERS_COMMITS_HEAD to {
                             val n = synchronized(this) { ++commits }
-                            if (n == 1) held.await()
+                            if (n == 1) assertTrue(held.await())
                             response(200, "c$n", mapOf("etag" to "\"c$n\""))
                         },
-                        "/repos/acme/letters/git/trees/c1?recursive=1" to { tree("t1", false, blobEntry("forms/A.docx", "a")) },
-                        "/repos/acme/letters/git/trees/c2?recursive=1" to { tree("t2", false, blobEntry("forms/A.docx", "a2")) },
+                        REPOS_ACME_LETTERS_GIT_TREES_C1_RECURSIVE_1 to { tree("t1", false, blobEntry(FORMS_A_DOCX, "a")) },
+                        "/repos/acme/letters/git/trees/c2?recursive=1" to { tree("t2", false, blobEntry(FORMS_A_DOCX, "a2")) },
                     ),
                 )
             val client = GitHubClient(http, "tok")
@@ -181,15 +186,15 @@ class LibraryIndexStoreTest {
             val http =
                 FakeHttp(
                     mapOf(
-                        "/repos/acme/letters/commits/HEAD" to { call ->
+                        REPOS_ACME_LETTERS_COMMITS_HEAD to { call ->
                             if (call.headers["authorization"] == "Bearer old") {
-                                held.await()
+                                assertTrue(held.await())
                                 unauthorized()
                             } else {
                                 response(200, "c1", mapOf("etag" to "\"c1\""))
                             }
                         },
-                        "/repos/acme/letters/git/trees/c1?recursive=1" to { tree("t1", false, blobEntry("forms/A.docx", "a")) },
+                        REPOS_ACME_LETTERS_GIT_TREES_C1_RECURSIVE_1 to { tree("t1", false, blobEntry(FORMS_A_DOCX, "a")) },
                     ),
                 )
             val store = store(executor = pool)

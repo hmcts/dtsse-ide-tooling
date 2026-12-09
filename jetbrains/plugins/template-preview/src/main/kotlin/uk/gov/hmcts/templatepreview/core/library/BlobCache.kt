@@ -53,7 +53,7 @@ class BlobCache(
     fun file(source: BlobSource, repoPath: String): Path {
         val base = folder("libraries", source)
         val file = base.resolve(Path.of("", *repoPath.split('/').toTypedArray())).normalize()
-        if (file == base || !file.startsWith(base)) throw IllegalArgumentException("Refusing to cache $repoPath outside $base")
+        require(file != base && file.startsWith(base)) { "Refusing to cache $repoPath outside $base" }
         return file
     }
 
@@ -93,7 +93,7 @@ class BlobCache(
 
         val bytes = download()
         val actual = gitBlobSha(bytes)
-        if (actual != template.sha) throw IllegalStateException("Downloaded ${template.path} doesn't match its listing (blob $actual, expected ${template.sha}).")
+        check(actual == template.sha) { "Downloaded ${template.path} doesn't match its listing (blob $actual, expected ${template.sha})." }
         val file = file(source, template.path)
         writeAtomic(file, bytes)
         record(source, template)

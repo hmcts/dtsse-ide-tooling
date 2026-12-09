@@ -17,10 +17,8 @@ import uk.gov.hmcts.builds.core.prNumberOf
 import uk.gov.hmcts.builds.core.renderPrompt
 import uk.gov.hmcts.builds.core.terminalName
 import uk.gov.hmcts.ide.common.VpnState
-import uk.gov.hmcts.ide.common.findOnPath
+import uk.gov.hmcts.ide.common.resolveExecutable
 import uk.gov.hmcts.ide.common.splitCommand
-import java.nio.file.Files
-import java.nio.file.Path
 
 data class InvestigateTarget(
     val repo: String,
@@ -123,9 +121,7 @@ object Investigator {
     }
 
     private fun resolve(command: String): String? {
-        val windows = System.getProperty("os.name").startsWith("Windows")
-        val extensions = if (windows) listOf("", ".exe", ".cmd", ".bat") else listOf("")
-        return findOnPath(command, EnvironmentUtil.getValue("PATH"), { Files.isExecutable(Path.of(it)) }, extensions)
+        return resolveExecutable(command, EnvironmentUtil.getValue("PATH"))
     }
 
     private fun focusExisting(project: Project, name: String): Boolean {
@@ -142,7 +138,7 @@ object Investigator {
             TerminalToolWindowTabsManager.getInstance(project).createTabBuilder()
                 .tabName(name)
                 .shellCommand(shellCommand)
-                .also { builder -> root?.let(builder::workingDirectory) }
+                .also { builder -> root.let(builder::workingDirectory) }
                 .requestFocus(true)
                 .createTab()
         } catch (e: Exception) {

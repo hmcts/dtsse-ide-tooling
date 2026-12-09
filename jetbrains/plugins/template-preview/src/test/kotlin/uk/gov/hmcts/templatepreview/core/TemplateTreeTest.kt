@@ -16,6 +16,8 @@ import java.time.Instant
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+private const val STRING = "string"
+
 class TemplateTreeTest {
     @TempDir lateinit var tmp: Path
 
@@ -46,12 +48,12 @@ class TemplateTreeTest {
         assertEquals(emptyList<String>(), warnings)
         assertEquals(
             mapOf(
-                "referenceNumber" to "string",
+                "referenceNumber" to STRING,
                 "isEngland" to "boolean",
                 "issued" to "date",
                 "defendants" to "array",
-                "defendants[].name" to "string",
-                "defendants[].address.line1" to "string",
+                "defendants[].name" to STRING,
+                "defendants[].address.line1" to STRING,
             ),
             schemaPaths(root).associate { it.path to it.kind },
         )
@@ -63,7 +65,7 @@ class TemplateTreeTest {
         val reader =
             CachedTemplateReader(file) {
                 reads++
-                if (fail) throw IllegalStateException("bad zip")
+                check(!fail) { "bad zip" }
                 ArrayList<InstructionNode>()
             }
     }

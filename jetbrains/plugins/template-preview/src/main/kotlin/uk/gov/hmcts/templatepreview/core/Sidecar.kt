@@ -57,6 +57,7 @@ fun ensureSidecarFolder(root: Path, file: Path) {
     try {
         Files.writeString(ignore, "*\n", StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
     } catch (_: FileAlreadyExistsException) {
+        // CREATE_NEW refuses to overwrite: the folder already has its .gitignore.
     }
 }
 

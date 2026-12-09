@@ -6,6 +6,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.util.Collections
 import java.util.IdentityHashMap
 
+private const val ARRAY = "array"
+private const val CONTROLS = "controls"
+private const val NOTES = "notes"
+private const val PARENT = "parent"
+
 // Infers the data a Docmosis template expects from its instruction tree: which names are text,
 // booleans, dates or repeats, and which blocks read them. The JSON shape of `toJson` is a contract
 // the webview consumes.
@@ -35,8 +40,8 @@ class ScalarSchema(
     override fun toJson(): JsonObject {
         val fields = linkedMapOf<String, kotlinx.serialization.json.JsonElement>(
             "kind" to JsonPrimitive(kind),
-            "controls" to stringArray(controls),
-            "notes" to stringArray(notes),
+            CONTROLS to stringArray(controls),
+            NOTES to stringArray(notes),
         )
         inputFormat?.let { fields["inputFormat"] = JsonPrimitive(it) }
         return JsonObject(fields)
@@ -54,8 +59,8 @@ class ObjectSchema(
         JsonObject(
             linkedMapOf(
                 "kind" to JsonPrimitive(kind),
-                "controls" to stringArray(controls),
-                "notes" to stringArray(notes),
+                CONTROLS to stringArray(controls),
+                NOTES to stringArray(notes),
                 "properties" to JsonObject(properties.mapValuesTo(LinkedHashMap()) { it.value.toJson() }),
             ),
         )
@@ -66,14 +71,14 @@ class ArraySchema(
     override val notes: MutableList<String> = ArrayList(),
     val item: ObjectSchema = ObjectSchema(),
 ) : Schema() {
-    override val kind: String get() = "array"
+    override val kind: String get() = ARRAY
 
     override fun toJson(): JsonObject =
         JsonObject(
             linkedMapOf(
                 "kind" to JsonPrimitive(kind),
-                "controls" to stringArray(controls),
-                "notes" to stringArray(notes),
+                CONTROLS to stringArray(controls),
+                NOTES to stringArray(notes),
                 "item" to item.toJson(),
             ),
         )
@@ -149,18 +154,19 @@ fun resolveRef(scopes: List<String?>, ref: String): String? {
     val text = compact(ref)
     val m = PREFIX.find(text)
     if (m == null && text.startsWith("$")) return null
-    fun at(i: Int): String? = if (i >= 0 && i < scopes.size) scopes[i] else ""
-    var base: String? = at(scopes.size - 1)
-    when (m?.groupValues?.get(1)) {
-        "root" -> base = at(0)
-        "parent" -> base = if (scopes.size < 2) null else at(scopes.size - 2)
-    }
-    if (base == null) return null
+    val base =
+        when (m?.groupValues?.get(1)) {
+            "root" -> scopeAt(scopes, 0)
+            PARENT -> if (scopes.size < 2) null else scopeAt(scopes, scopes.size - 2)
+            else -> scopeAt(scopes, scopes.size - 1)
+        } ?: return null
     val rest = (if (m != null) text.substring(m.value.length) else text).replace(INDEX, "[]").removePrefix(".")
     if (rest.isEmpty()) return base
     if (base.isEmpty()) return rest
     return if (rest.startsWith("[")) "$base$rest" else "$base.$rest"
 }
+
+private fun scopeAt(scopes: List<String?>, i: Int): String? = if (i in scopes.indices) scopes[i] else ""
 
 /** Infers the data a template expects from its instruction tree. `refs = false` skips building `refs`. */
 fun inferSchema(tree: List<InstructionNode>, refs: Boolean = true): InferResult = Inferrer(refs).run(tree)
@@ -195,43 +201,57 @@ private class RepeatRefs(val target: String?, val inItem: List<String>, val oute
  */
 private fun splitRepeatRefs(text: String, refs: List<String>): RepeatRefs {
     val body = normaliseQuotes(text.replace(REPEAT_PREFIX, ""))
-    val depth = ArrayList<Char>()
-    val perItem = HashSet<String>()
-    val enclosing = HashSet<String>()
-    var targetSet = false
-    var target: String? = null
+    val scan = RepeatScan()
     for (m in REPEAT_TOKEN.findAll(body)) {
         val nameGroup = m.groups[1]
         if (nameGroup != null) {
-            val name = callTarget(compact(nameGroup.value), body.substring(m.range.last + 1))
-            if (!targetSet) {
-                target = name
-                targetSet = true
-            }
-            if (name != null) (if ('[' in depth) perItem else enclosing).add(name)
-            continue
-        }
-        val token = m.value
-        if (token == "{" || token == "(") {
-            depth.add(token[0])
-            continue
-        }
-        if (!targetSet) {
-            target = null
-            targetSet = true
-        }
-        if (token == "[") {
-            depth.add('[')
-        } else if (token.length == 1 && token[0] in "])}") {
-            if (depth.isNotEmpty()) depth.removeAt(depth.size - 1)
+            scan.name(callTarget(compact(nameGroup.value), body.substring(m.range.last + 1)))
+        } else {
+            scan.punctuation(m.value)
         }
     }
+    val target = scan.target
     val rest = refs.filter { it != target }
     return RepeatRefs(
         target = if (target != null && target in refs) target else null,
-        inItem = rest.filter { it in perItem },
-        outer = rest.filter { it in enclosing || it !in perItem },
+        inItem = rest.filter { it in scan.perItem },
+        outer = rest.filter { it in scan.enclosing || it !in scan.perItem },
     )
+}
+
+/** The state of one pass over an unnamed repeat's tokens: the first token names the target list, and bracket depth says which scope later names are read in. */
+private class RepeatScan {
+    private val depth = ArrayList<Char>()
+    private var targetSet = false
+    val perItem = HashSet<String>()
+    val enclosing = HashSet<String>()
+    var target: String? = null
+        private set
+
+    fun name(name: String?) {
+        claimTarget(name)
+        if (name != null) (if ('[' in depth) perItem else enclosing).add(name)
+    }
+
+    fun punctuation(token: String) {
+        if (token == "{" || token == "(") {
+            depth.add(token[0])
+            return
+        }
+        claimTarget(null)
+        if (token == "[") {
+            depth.add('[')
+        } else if (token.length == 1 && token[0] in "])}" && depth.isNotEmpty()) {
+            depth.removeAt(depth.size - 1)
+        }
+    }
+
+    private fun claimTarget(name: String?) {
+        if (!targetSet) {
+            target = name
+            targetSet = true
+        }
+    }
 }
 
 private enum class Use { STRING, BOOLEAN, DATE, UNKNOWN }
@@ -319,14 +339,14 @@ private class Inferrer(private val wantRefs: Boolean) {
     private fun resolve(ref: String): String? {
         val text = compact(ref)
         val prefix = PREFIX.find(text)?.groupValues?.get(1)
-        if (prefix == "parent" && scopes.size < 2) {
+        if (prefix == PARENT && scopes.size < 2) {
             warn("`$text` is outside any repeat, so it is always empty.")
             return null
         }
         val last = scopes.size - 1
         val index = when (prefix) {
             "root" -> 0
-            "parent" -> last - 1
+            PARENT -> last - 1
             else -> last
         }
         if (scopes[index] == null) {
@@ -347,55 +367,60 @@ private class Inferrer(private val wantRefs: Boolean) {
             warn("\"${compact(ref)}\"${inRepeat()} $problem; ignored.")
             return null
         }
-        var current = root
-        var canonical = ""
+        val cursor = Cursor(root)
         var i = 0
-        fun join(name: String) = if (canonical.isNotEmpty()) "$canonical.$name" else name
         while (i < tokens.size - 1) {
             val name = tokens[i]
             if (name == "[]") return unplaced(ref)
-            val at = join(name)
-            val next = current.properties[name]
-            val indexed = tokens[i + 1] == "[]"
-            if (indexed && (next == null || (next !is ObjectSchema && next !is ArraySchema))) {
-                indexed(current, name, at)
-                current = (current.properties[name] as ArraySchema).item
-                canonical = "$at[]"
-                i += 2
-                continue
-            }
-            when (next) {
-                null -> {
-                    val child = ObjectSchema()
-                    current.properties[name] = child
-                    current = child
-                    canonical = at
-                }
-                is ObjectSchema -> {
-                    current = next
-                    canonical = at
-                }
-                is ArraySchema -> {
-                    current = next.item
-                    canonical = "$at[]"
-                }
-                is ScalarSchema -> {
-                    if (next.scalar != ScalarKind.BOOLEAN && next !in weak) {
-                        warn("\"$at\" is used as both a value and an object; treated as an object.")
-                    }
-                    val child = ObjectSchema(next.controls, withoutBlankNote(next.notes))
-                    weak.remove(next)
-                    current.properties[name] = child
-                    current = child
-                    canonical = at
-                }
-            }
-            if (indexed && next is ArraySchema) i++
-            i++
+            i += step(cursor, name, tokens[i + 1] == "[]")
         }
         val key = tokens[tokens.size - 1]
         if (key == "[]") return unplaced(ref)
-        return Place(current, key, join(key), trailing)
+        return Place(cursor.current, key, cursor.join(key), trailing)
+    }
+
+    private class Cursor(var current: ObjectSchema, var canonical: String = "") {
+        fun join(name: String) = if (canonical.isNotEmpty()) "$canonical.$name" else name
+    }
+
+    /** Moves [cursor] into the property [name], creating it when missing; returns how many tokens were used, 2 when the name is followed by `[]` that was consumed with it. */
+    private fun step(cursor: Cursor, name: String, followedByIndex: Boolean): Int {
+        val at = cursor.join(name)
+        val current = cursor.current
+        val next = current.properties[name]
+        if (followedByIndex && (next == null || (next !is ObjectSchema && next !is ArraySchema))) {
+            indexed(current, name, at)
+            cursor.current = (current.properties[name] as ArraySchema).item
+            cursor.canonical = "$at[]"
+            return 2
+        }
+        when (next) {
+            null -> {
+                val child = ObjectSchema()
+                current.properties[name] = child
+                cursor.current = child
+                cursor.canonical = at
+            }
+            is ObjectSchema -> {
+                cursor.current = next
+                cursor.canonical = at
+            }
+            is ArraySchema -> {
+                cursor.current = next.item
+                cursor.canonical = "$at[]"
+            }
+            is ScalarSchema -> {
+                if (next.scalar != ScalarKind.BOOLEAN && next !in weak) {
+                    warn("\"$at\" is used as both a value and an object; treated as an object.")
+                }
+                val child = ObjectSchema(next.controls, withoutBlankNote(next.notes))
+                weak.remove(next)
+                current.properties[name] = child
+                cursor.current = child
+                cursor.canonical = at
+            }
+        }
+        return if (followedByIndex && next is ArraySchema) 2 else 1
     }
 
     private fun unplaced(ref: String): Place? {
@@ -487,11 +512,7 @@ private class Inferrer(private val wantRefs: Boolean) {
         }
         var node: Schema? = parent.properties[key]
         if (node == null) {
-            node = when (use) {
-                Use.DATE -> dateSchema(inputFormat)
-                Use.BOOLEAN -> ScalarSchema(ScalarKind.BOOLEAN)
-                else -> ScalarSchema(ScalarKind.STRING)
-            }
+            node = newScalar(use, inputFormat)
             if (use == Use.UNKNOWN) weak.add(node)
             parent.properties[key] = node
         } else if (node is ObjectSchema || node is ArraySchema) {
@@ -504,6 +525,13 @@ private class Inferrer(private val wantRefs: Boolean) {
         addControl(node, control)
         if (note != null && node in weak && note !in node.notes) node.notes.add(note)
     }
+
+    private fun newScalar(use: Use, inputFormat: String?): ScalarSchema =
+        when (use) {
+            Use.DATE -> dateSchema(inputFormat)
+            Use.BOOLEAN -> ScalarSchema(ScalarKind.BOOLEAN)
+            else -> ScalarSchema(ScalarKind.STRING)
+        }
 
     private fun addControl(node: Schema?, control: String?) {
         if (node != null && control != null && control !in node.controls) node.controls.add(control)
@@ -565,7 +593,7 @@ fun schemaPaths(schema: ObjectSchema, prefix: String = ""): List<SchemaPath> {
         when (child) {
             is ObjectSchema -> out.addAll(schemaPaths(child, path))
             is ArraySchema -> {
-                out.add(SchemaPath(path, "array"))
+                out.add(SchemaPath(path, ARRAY))
                 out.addAll(schemaPaths(child.item, "$path[]"))
             }
             is ScalarSchema -> out.add(SchemaPath(path, child.kind))
@@ -592,7 +620,7 @@ fun summarise(schema: ObjectSchema): Summary {
     var repeats = 0
     var strings = 0
     for ((_, kind) in schemaPaths(schema)) {
-        if (kind == "array") {
+        if (kind == ARRAY) {
             repeats++
         } else {
             fields++

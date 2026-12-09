@@ -39,6 +39,8 @@ import javax.swing.tree.DefaultTreeModel
 import javax.swing.tree.TreeSelectionModel
 import javax.swing.tree.TreePath
 
+private const val CONFIGURE_TEMPLATE_LIBRARIES = "Configure template libraries"
+
 object TemplateDataKeys {
     val NODE: DataKey<LibraryNode> = DataKey.create("HmctsTemplatePreview.Node")
 }
@@ -185,7 +187,7 @@ class TemplatesPanel(private val project: Project, parent: Disposable) : JPanel(
         when (state) {
             ViewState.NO_LIBRARIES -> {
                 text("No template libraries are configured: the setting is empty. Reset it to list hmcts/rdo-docmosis again, or add the GitHub repositories that hold your templates.")
-                link("Configure template libraries") { ConfigureLibrariesAction.open(project) }
+                link(CONFIGURE_TEMPLATE_LIBRARIES) { ConfigureLibrariesAction.open(project) }
             }
             ViewState.SIGNED_OUT -> {
                 text("Sign in to GitHub to list the templates in the configured repositories.")
@@ -194,13 +196,13 @@ class TemplatesPanel(private val project: Project, parent: Disposable) : JPanel(
             ViewState.LOADING -> text("Loading the template list from GitHub...")
             ViewState.EMPTY -> {
                 text("The configured libraries have no .docx templates.")
-                link("Configure template libraries") { ConfigureLibrariesAction.open(project) }
+                link(CONFIGURE_TEMPLATE_LIBRARIES) { ConfigureLibrariesAction.open(project) }
             }
             ViewState.ERROR -> {
                 text("Couldn't load the template list.")
                 link("Retry") { service.refresh(true) }
                 link("Sign in to GitHub") { service.signIn() }
-                link("Configure template libraries") { ConfigureLibrariesAction.open(project) }
+                link(CONFIGURE_TEMPLATE_LIBRARIES) { ConfigureLibrariesAction.open(project) }
             }
             ViewState.READY -> Unit
         }

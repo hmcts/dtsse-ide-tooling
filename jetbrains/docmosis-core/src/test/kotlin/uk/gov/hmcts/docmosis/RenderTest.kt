@@ -16,6 +16,13 @@ import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+private const val ECONNREFUSED = "ECONNREFUSED"
+private const val ECONNRESET = "ECONNRESET"
+private const val ENOTFOUND = "ENOTFOUND"
+private const val FETCH_FAILED = "fetch failed"
+private const val OUTER = "outer"
+private const val TEMPLATEFILE = "templateFile"
+
 class RenderTest {
     private val docx = "PK\u0003\u0004template".toByteArray(Charsets.ISO_8859_1)
 
@@ -37,7 +44,7 @@ class RenderTest {
 
     private fun transportOf(handler: (RenderRequest) -> RenderResponse) = RenderTransport { request, _, _ -> handler(request) }
 
-    private fun failing(code: String, message: String = code, causeMessage: String = message, summary: String = "fetch failed") =
+    private fun failing(code: String, message: String = code, causeMessage: String = message, summary: String = FETCH_FAILED) =
         RenderTransport { _, _, _ -> throw TransportException(summary, code, causeMessage) }
 
     private val noEnv: (String) -> String? = { null }
@@ -84,8 +91,8 @@ class RenderTest {
             assertEquals("http://svc/api/render", request.url)
             assertEquals(format.id, part(request, "outputFormat").text)
             assertEquals("true", part(request, "devMode").text)
-            assertEquals("template.docx", part(request, "templateFile").filename)
-            assertArrayEquals(docx, part(request, "templateFile").bytes)
+            assertEquals("template.docx", part(request, TEMPLATEFILE).filename)
+            assertArrayEquals(docx, part(request, TEMPLATEFILE).bytes)
             assertEquals(Json.parseToJsonElement("""{"a":1}"""), Json.parseToJsonElement(part(request, "data").text))
             val (contentType, multipart) = request.multipart()
             assertTrue(contentType.startsWith("multipart/form-data; boundary="))
@@ -144,14 +151,14 @@ class RenderTest {
     @Test
     fun `DNS and connection failures are RenderUnreachable`() {
         val dns = assertThrows<RenderUnreachable> {
-            renderFile(options(failing("ENOTFOUND"), url = "https://doc-render.aat.platform.hmcts.net"))
+            renderFile(options(failing(ENOTFOUND), url = "https://doc-render.aat.platform.hmcts.net"))
         }
-        assertEquals("ENOTFOUND", dns.code)
+        assertEquals(ENOTFOUND, dns.code)
         assertFalse(dns.tls)
         assertEquals("cannot resolve doc-render.aat.platform.hmcts.net (ENOTFOUND)", dns.message)
-        val refused = assertThrows<RenderUnreachable> { renderFile(options(failing("ECONNREFUSED"))) }
+        val refused = assertThrows<RenderUnreachable> { renderFile(options(failing(ECONNREFUSED))) }
         assertFalse(refused.tls)
-        assertEquals("ECONNREFUSED", refused.code)
+        assertEquals(ECONNREFUSED, refused.code)
         assertThrows<RenderUnreachable> {
             renderFile(options(RenderTransport { _, _, _ -> throw TransportException("timed out", timedOut = true) }))
         }
@@ -167,7 +174,7 @@ class RenderTest {
             val latch = CountDownLatch(1)
             s!!.onCancel { latch.countDown() }
             started.countDown()
-            latch.await(10, TimeUnit.SECONDS)
+            assertTrue(latch.await(10, TimeUnit.SECONDS))
             throw RenderCancelled()
         }
         var thrown: Throwable? = null
@@ -186,7 +193,7 @@ class RenderTest {
         val signal = CancellationSignal()
         val transport = RenderTransport { _, _, _ ->
             signal.cancel()
-            throw TransportException("fetch failed", "ECONNRESET")
+            throw TransportException(FETCH_FAILED, ECONNRESET)
         }
         assertThrows<RenderCancelled> { renderFile(options(transport, signal = signal)) }
     }
@@ -227,7 +234,7 @@ class RenderTest {
     fun `TLS and socket failures say the VPN or network is at fault and keep the code`() {
         val codes = listOf(
             "ERR_TLS_CERT_ALTNAME_INVALID", "ERR_SSL_WRONG_VERSION_NUMBER", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "CERT_HAS_EXPIRED",
-            "SELF_SIGNED_CERT_IN_CHAIN", "DEPTH_ZERO_SELF_SIGNED_CERT", "UND_ERR_SOCKET", "ECONNRESET",
+            "SELF_SIGNED_CERT_IN_CHAIN", "DEPTH_ZERO_SELF_SIGNED_CERT", "UND_ERR_SOCKET", ECONNRESET,
         )
         for (code in codes) {
             val e = assertThrows<RenderUnreachable>(code) { renderFile(options(failing(code, causeMessage = "detail text"), url = "https://svc")) }
@@ -255,8 +262,8 @@ class RenderTest {
         var seen: RenderRequest? = null
         val transport = transportOf { seen = it; pdfReply() }
         renderFile(options(transport, template = null, data = null, templatePath = docxPath, dataPath = dataPath))
-        assertEquals("My.docx", part(seen!!, "templateFile").filename)
-        assertArrayEquals(docx, part(seen!!, "templateFile").bytes)
+        assertEquals("My.docx", part(seen!!, TEMPLATEFILE).filename)
+        assertArrayEquals(docx, part(seen!!, TEMPLATEFILE).bytes)
         assertEquals(raw, part(seen!!, "data").text)
 
         renderFile(options(transport, data = JsonObject(mapOf("path" to JsonPrimitive("x")))))
@@ -273,26 +280,26 @@ class RenderTest {
     fun `the JDK transport classifies a failure by its whole cause chain`() {
         val unresolved = java.net.ConnectException().apply { initCause(java.nio.channels.UnresolvedAddressException()) }
         val dns = JdkRenderTransport.classify(unresolved)
-        assertEquals("fetch failed", dns.message)
-        assertEquals("ENOTFOUND", dns.code)
+        assertEquals(FETCH_FAILED, dns.message)
+        assertEquals(ENOTFOUND, dns.code)
         assertEquals("UnresolvedAddressException", dns.causeMessage)
 
-        val wrappedHost = java.io.IOException("outer", java.net.UnknownHostException("doc-render.aat.platform.hmcts.net"))
-        assertEquals("ENOTFOUND", JdkRenderTransport.classify(wrappedHost).code)
+        val wrappedHost = java.io.IOException(OUTER, java.net.UnknownHostException("doc-render.aat.platform.hmcts.net"))
+        assertEquals(ENOTFOUND, JdkRenderTransport.classify(wrappedHost).code)
         assertEquals("doc-render.aat.platform.hmcts.net", JdkRenderTransport.classify(wrappedHost).causeMessage)
 
-        val refused = JdkRenderTransport.classify(java.io.IOException("outer", java.net.ConnectException("Connection refused")))
-        assertEquals("ECONNREFUSED", refused.code)
+        val refused = JdkRenderTransport.classify(java.io.IOException(OUTER, java.net.ConnectException("Connection refused")))
+        assertEquals(ECONNREFUSED, refused.code)
         assertEquals("Connection refused", refused.causeMessage)
 
-        val tls = JdkRenderTransport.classify(java.io.IOException("outer", javax.net.ssl.SSLHandshakeException("PKIX path building failed")))
+        val tls = JdkRenderTransport.classify(java.io.IOException(OUTER, javax.net.ssl.SSLHandshakeException("PKIX path building failed")))
         assertEquals("ERR_TLS_SSLHANDSHAKEEXCEPTION", tls.code)
 
-        val timeout = JdkRenderTransport.classify(java.io.IOException("outer", java.net.http.HttpTimeoutException("request timed out")))
+        val timeout = JdkRenderTransport.classify(java.io.IOException(OUTER, java.net.http.HttpTimeoutException("request timed out")))
         assertTrue(timeout.timedOut)
 
-        val reset = JdkRenderTransport.classify(java.io.IOException("outer", java.io.IOException("Connection reset")))
-        assertEquals("ECONNRESET", reset.code)
+        val reset = JdkRenderTransport.classify(java.io.IOException(OUTER, java.io.IOException("Connection reset")))
+        assertEquals(ECONNRESET, reset.code)
         assertEquals("Connection reset", reset.causeMessage)
     }
 
