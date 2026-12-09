@@ -47,15 +47,21 @@ class NotifyFileEditor(private val templateFile: NotifyTemplateFile) : UserDataH
 
     override fun getFile(): VirtualFile = templateFile
 
-    override fun setState(state: FileEditorState) {}
+    override fun setState(state: FileEditorState) {
+        // The editor has no restorable state.
+    }
 
     override fun isModified(): Boolean = false
 
     override fun isValid(): Boolean = true
 
-    override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
+    override fun addPropertyChangeListener(listener: PropertyChangeListener) {
+        // The editor never modifies itself, so there are no property changes to report.
+    }
 
-    override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
+    override fun removePropertyChangeListener(listener: PropertyChangeListener) {
+        // Nothing is registered by addPropertyChangeListener.
+    }
 
     override fun getCurrentLocation(): FileEditorLocation? = null
 

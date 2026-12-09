@@ -3,6 +3,9 @@ plugins {
 }
 
 allprojects {
+    dependencyLocking {
+        lockAllConfigurations()
+    }
     group = "uk.gov.hmcts"
     version = "0.1.0"
 }

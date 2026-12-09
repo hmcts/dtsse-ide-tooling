@@ -27,9 +27,9 @@ dependencies {
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
-    testRuntimeOnly(libs.junit.platform.launcher)
     // The IDE test runtime needs JUnit 4, and the vintage engine runs the platform fixture test.
     testImplementation(libs.junit4)
+    testRuntimeOnly(libs.junit.platform.launcher)
     testRuntimeOnly(libs.junit.vintage)
 }
 

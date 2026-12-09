@@ -105,16 +105,24 @@ fun evaluate(previous: AlertState, prs: List<OpenPr>): Evaluation {
         val key = prKey(pr)
         val seen = previous.prs[key]
         if (status == null) {
-            if (seen != null) next[key] = if (seen.sha == pr.headSha) seen else TrackedPr(pr.headSha, null)
+            carriedOver(seen, pr)?.let { next[key] = it }
             continue
         }
         next[key] = TrackedPr(pr.headSha, status.state)
-        if (seen == null || status.state == PrBuildState.PENDING) continue
-        val wasPending = seen.sha != pr.headSha || seen.state == PrBuildState.PENDING || seen.state == null
-        if (wasPending) events.add(FinishedEvent(pr, status.state, status.targetUrl))
+        if (hasFinished(seen, pr, status.state)) events.add(FinishedEvent(pr, status.state, status.targetUrl))
     }
     return Evaluation(AlertState(next, previous.inputs), events)
 }
+
+private fun carriedOver(seen: TrackedPr?, pr: OpenPr): TrackedPr? =
+    when {
+        seen == null -> null
+        seen.sha == pr.headSha -> seen
+        else -> TrackedPr(pr.headSha, null)
+    }
+
+private fun hasFinished(seen: TrackedPr?, pr: OpenPr, state: PrBuildState): Boolean =
+    seen != null && state != PrBuildState.PENDING && (seen.sha != pr.headSha || seen.state == PrBuildState.PENDING || seen.state == null)
 
 data class MarkedInput(val state: AlertState, val isNew: Boolean)
 

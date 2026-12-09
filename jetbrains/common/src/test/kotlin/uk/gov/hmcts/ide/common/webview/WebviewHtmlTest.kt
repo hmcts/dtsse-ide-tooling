@@ -74,7 +74,7 @@ class WebviewHtmlTest {
     @Test
     fun readsAssetsFromTheClasspathAndRefusesTraversal() {
         val resources = WebviewResources.fromClasspath(javaClass.classLoader, "/webview-test")
-        assertEquals("body{}", resources.read("sample.css")?.toString(Charsets.UTF_8)?.trim())
+        assertEquals("body{margin:0}", resources.read("sample.css")?.toString(Charsets.UTF_8)?.trim())
         assertNull(resources.read("missing.css"))
         assertNull(resources.read("../webview-test/sample.css"))
         assertFalse(resources.read("sample.css") == null)

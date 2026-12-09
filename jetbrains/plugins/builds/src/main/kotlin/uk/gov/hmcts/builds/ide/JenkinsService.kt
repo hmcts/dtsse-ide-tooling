@@ -55,11 +55,12 @@ class JenkinsService(private val project: Project) : Disposable {
 
     /** Null when there are no credentials; the state is then [ServiceState.NO_CREDENTIALS]. Blocks: call off the EDT. */
     fun client(timeoutMs: Long? = null): JenkinsClient? {
-        val resolved = creds ?: CredentialStore.load(CftWorkspace.getInstance(project).root).also { creds = it }
+        val resolved = creds ?: CredentialStore.load(CftWorkspace.getInstance(project).root)
         if (resolved == null) {
             setState(ServiceState.NO_CREDENTIALS)
             return null
         }
+        creds = resolved
         baseUrl = resolved.url
         if (timeoutMs != null) return JenkinsClient(resolved.url, resolved.username, resolved.token, timeoutMs = timeoutMs)
         return cached ?: JenkinsClient(resolved.url, resolved.username, resolved.token).also { cached = it }
