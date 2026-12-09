@@ -48,16 +48,16 @@ jobs:
           if ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then all=true; fi
           matrix=()
           if touched extensions/template-preview packages/docmosis-tools/bin packages/docmosis-tools/lib packages/docmosis-tools/index.mjs packages/docmosis-tools/index.d.ts packages/docmosis-tools/package.json package.json package-lock.json; then
-            matrix+=('{"name":"HMCTS Template Preview","directory":"extensions/template-preview","package":"packages/docmosis-tools","vsix":"hmcts-template-preview","tag_prefix":"vscode-v","latest":true}')
+            matrix+=('{"name":"HMCTS Template Preview","directory":"extensions/template-preview","package":"packages/docmosis-tools","vsix":"hmcts-template-preview","tag_prefix":"vscode-v","latest":true,"marketplace":true}')
           fi
           if touched extensions/notify packages/notify-tools/lib packages/notify-tools/package.json package.json package-lock.json; then
-            matrix+=('{"name":"GOV.UK Notify Templates","directory":"extensions/notify","package":"packages/notify-tools","vsix":"hmcts-notify","tag_prefix":"notify-vscode-v","latest":false}')
+            matrix+=('{"name":"GOV.UK Notify Templates","directory":"extensions/notify","package":"packages/notify-tools","vsix":"hmcts-notify","tag_prefix":"notify-vscode-v","latest":false,"marketplace":true}')
           fi
           if touched extensions/jenkins package.json package-lock.json; then
-            matrix+=('{"name":"HMCTS CFT Builds","directory":"extensions/jenkins","package":"","vsix":"hmcts-cft-builds","tag_prefix":"jenkins-vscode-v","latest":false}')
+            matrix+=('{"name":"HMCTS CFT Builds","directory":"extensions/jenkins","package":"","vsix":"hmcts-cft-builds","tag_prefix":"jenkins-vscode-v","latest":false,"marketplace":true}')
           fi
           if touched extensions/boards package.json package-lock.json; then
-            matrix+=('{"name":"HMCTS Boards","directory":"extensions/boards","package":"","vsix":"hmcts-boards","tag_prefix":"boards-vscode-v","latest":false}')
+            matrix+=('{"name":"HMCTS Boards","directory":"extensions/boards","package":"","vsix":"hmcts-boards","tag_prefix":"boards-vscode-v","latest":false,"marketplace":false}')
           fi
           json="[$(IFS=,; echo "${matrix[*]}")]"
           echo "releasing: ${json}"
@@ -115,6 +115,7 @@ jobs:
             --notes "${NAME} ${VERSION}, built from ${GITHUB_SHA}." \
             --latest="$LATEST"
       - name: Publish to the Marketplace and Open VSX
+        if: matrix.marketplace == true
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ matrix.tag_prefix }}${{ steps.version.outputs.version }}
