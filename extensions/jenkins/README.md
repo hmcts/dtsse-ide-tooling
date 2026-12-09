@@ -1,4 +1,4 @@
-# HMCTS Builds
+# HMCTS CFT Builds
 
 VS Code extension for HMCTS CFT Jenkins pipelines. It runs in the cft-workspace: a workspace folder containing `workspace.yaml`.
 
@@ -11,13 +11,13 @@ Jenkins (`https://build.hmcts.net`) needs the VPN. The extension shows a "can't 
 
 ## Install
 
-Download `hmcts-builds.vsix` from the CI run's artifacts, then run **Extensions: Install from VSIX...**, or `code --install-extension hmcts-builds.vsix`.
+Download `hmcts-cft-builds.vsix` from the CI run's artifacts, then run **Extensions: Install from VSIX...**, or `code --install-extension hmcts-cft-builds.vsix`.
 
 ## Credentials
 
 Jenkins uses basic auth with your username and an API token. The extension reads, in order:
 
-1. Credentials stored by **HMCTS Builds: Set Credentials** in VS Code's secret storage.
+1. Credentials stored by **HMCTS CFT Builds: Set Credentials** in VS Code's secret storage.
 2. `.claude/.jenkins.env` in the workspace folder, with literal `KEY=VALUE` lines (`#` comments and blank lines are skipped):
 
    ```
@@ -43,7 +43,7 @@ PR alerts sign in to GitHub through VS Code (`repo` scope) the first time you ac
 
 ## Commands
 
-All are under **HMCTS Builds:** in the command palette.
+All are under **HMCTS CFT Builds:** in the command palette.
 
 | Command                                       |                                                |
 | --------------------------------------------- | ---------------------------------------------- |
@@ -60,7 +60,7 @@ npm ci
 npm run lint
 npm run typecheck
 npm test          # vitest; 100% coverage required on src/core
-npm run package   # builds dist/extension.cjs and hmcts-builds.vsix
+npm run package   # builds dist/extension.cjs and hmcts-cft-builds.vsix
 ```
 
 Logic lives in `src/core` (pure, no `vscode` import); `src/adapters` and `src/extension.ts` are thin VS Code wiring and are excluded from coverage.

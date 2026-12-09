@@ -1,0 +1,11 @@
+**
+!dist/extension.cjs
+!dist/board.js
+!dist/ticket.js
+!dist/backlog.js
+!dist/webview.css
+!media/boards.svg
+!media/icon.png
+!package.json
+!README.md
+!LICENSE
