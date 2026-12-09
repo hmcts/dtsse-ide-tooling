@@ -1,6 +1,6 @@
 **
 !dist/extension.cjs
-!media/jenkins.svg
+!media/builds.svg
 !media/icon.png
 !package.json
 !README.md
