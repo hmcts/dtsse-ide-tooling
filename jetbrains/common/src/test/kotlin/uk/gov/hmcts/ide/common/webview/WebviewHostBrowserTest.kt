@@ -30,6 +30,7 @@ class WebviewHostBrowserTest : BasePlatformTestCase() {
             api.setState({n: 1});
             window.addEventListener('message', e => api.postMessage({
               echo: e.data,
+              origin: e.origin,
               hasForeground: getComputedStyle(document.documentElement).getPropertyValue('--vscode-foreground').startsWith('#'),
               state: api.getState(),
               styled: getComputedStyle(document.body).color
@@ -65,7 +66,7 @@ class WebviewHostBrowserTest : BasePlatformTestCase() {
             assertContainsElements(messages, """{"ready":true}""", """{"fetched":{"ok":1}}""")
             assertContainsElements(
                 messages,
-                """{"echo":{"early":true},"hasForeground":true,"state":{"n":1},"styled":"rgb(1, 2, 3)"}""",
+                """{"echo":{"early":true},"origin":"vscode-webview://hmcts-ide","hasForeground":true,"state":{"n":1},"styled":"rgb(1, 2, 3)"}""",
             )
         } finally {
             frame.dispose()

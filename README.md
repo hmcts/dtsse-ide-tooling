@@ -11,6 +11,8 @@ Tooling for HMCTS template authors, as an npm workspaces monorepo.
 | [`extensions/jenkins`](extensions/jenkins) | HMCTS Builds, a VS Code extension that watches HMCTS CFT Jenkins pipelines by team, alerts when your pull request builds finish and investigates failures with Claude. Published to the Marketplace. |
 | [`jetbrains/plugins/builds`](jetbrains/plugins/builds) | HMCTS Builds for JetBrains IDEs, a native Kotlin port of the Jenkins extension. Built with Gradle. |
 | [`jetbrains/common`](jetbrains/common) | Kotlin library shared by the JetBrains plugins, including a JCEF host for running the VS Code webview bundles. |
+| [`jetbrains/plugins/notify`](jetbrains/plugins/notify) | GOV.UK Notify Templates for JetBrains IDEs, a native Kotlin port of the Notify extension that runs its webview bundles in the IDE. Built with Gradle; needs Node 24 or later at build time. |
+| [`jetbrains/notify-core`](jetbrains/notify-core) | Kotlin port of `@hmcts-cft/notify-tools`: placeholders, the local preview, the Notify API client and Key Vault key reader, with no IDE dependencies. |
 
 ## Build and test
 

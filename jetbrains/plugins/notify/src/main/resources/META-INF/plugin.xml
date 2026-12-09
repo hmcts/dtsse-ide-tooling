@@ -1,0 +1,35 @@
+<idea-plugin>
+  <id>uk.gov.hmcts.notify</id>
+  <name>GOV.UK Notify Templates</name>
+  <vendor url="https://github.com/hmcts/dtsse-ide-tooling">HMCTS</vendor>
+
+  <description><![CDATA[
+    Browse, preview and draft changes to GOV.UK Notify templates, with the personalisation Notify's own preview needs.
+  ]]></description>
+
+  <depends>com.intellij.modules.platform</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <toolWindow id="GOV.UK Notify" anchor="left" icon="/icons/notify.svg"
+                factoryClass="uk.gov.hmcts.notify.ide.PickerToolWindowFactory"/>
+    <fileEditorProvider implementation="uk.gov.hmcts.notify.ide.NotifyEditorProvider"/>
+    <editorTabTitleProvider implementation="uk.gov.hmcts.notify.ide.NotifyTabTitleProvider"/>
+    <notificationGroup id="GOV.UK Notify Templates" displayType="BALLOON"/>
+    <applicationConfigurable parentId="tools" id="uk.gov.hmcts.notify.settings" displayName="GOV.UK Notify Templates"
+                             instance="uk.gov.hmcts.notify.ide.NotifyConfigurable"/>
+  </extensions>
+
+  <actions>
+    <action id="HmctsNotify.Refresh" class="uk.gov.hmcts.notify.ide.RefreshAction"
+            text="Refresh Notify Templates" description="Reload the selected product's templates from GOV.UK Notify"
+            icon="AllIcons.Actions.Refresh"/>
+    <action id="HmctsNotify.ForgetKeys" class="uk.gov.hmcts.notify.ide.ForgetKeysAction"
+            text="Forget GOV.UK Notify API Keys" description="Drop the API keys held in memory, so they are read from Key Vault again"/>
+
+    <group id="HmctsNotify.ToolsMenu" text="GOV.UK Notify Templates" popup="true">
+      <reference ref="HmctsNotify.Refresh"/>
+      <reference ref="HmctsNotify.ForgetKeys"/>
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+    </group>
+  </actions>
+</idea-plugin>
