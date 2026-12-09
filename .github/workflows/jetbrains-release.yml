@@ -1,0 +1,166 @@
+name: Release JetBrains plugins
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - jetbrains/**
+      - extensions/template-preview/src/**
+      - extensions/template-preview/media/**
+      - extensions/template-preview/esbuild.mjs
+      - extensions/notify/src/**
+      - extensions/notify/media/**
+      - extensions/notify/esbuild.mjs
+      - packages/docmosis-tools/lib/**
+      - packages/notify-tools/lib/**
+      - package.json
+      - package-lock.json
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish to the JetBrains Marketplace, such as jetbrains-builds-v0.1.42, jetbrains-notify-v0.1.42 or jetbrains-template-preview-v0.1.42
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jetbrains-release-${{ inputs.tag || 'master' }}
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.detect.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # A plugin is released when its own files, its core module, the common module, the shared Gradle
+      # files or its webview sources change. A push whose base commit is unknown releases all.
+      - name: Find the plugins to release
+        id: detect
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          touched() {
+            [ "$all" = true ] || ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- "$@"
+          }
+          all=false
+          if ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then all=true; fi
+          shared=(jetbrains/common jetbrains/build.gradle.kts jetbrains/settings.gradle.kts jetbrains/gradle.properties jetbrains/gradle jetbrains/gradle.lockfile jetbrains/settings-gradle.lockfile)
+          webview=(package.json package-lock.json)
+          matrix=()
+          if touched "${shared[@]}" jetbrains/plugins/builds; then
+            matrix+=('{"name":"HMCTS Builds","project":":plugins:builds","dir":"jetbrains/plugins/builds","tag_prefix":"jetbrains-builds-v"}')
+          fi
+          if touched "${shared[@]}" "${webview[@]}" jetbrains/plugins/notify jetbrains/notify-core extensions/notify/src extensions/notify/media extensions/notify/esbuild.mjs packages/notify-tools/lib; then
+            matrix+=('{"name":"GOV.UK Notify Templates","project":":plugins:notify","dir":"jetbrains/plugins/notify","tag_prefix":"jetbrains-notify-v"}')
+          fi
+          if touched "${shared[@]}" "${webview[@]}" jetbrains/plugins/template-preview jetbrains/docmosis-core extensions/template-preview/src extensions/template-preview/media extensions/template-preview/esbuild.mjs packages/docmosis-tools/lib; then
+            matrix+=('{"name":"HMCTS Template Preview","project":":plugins:template-preview","dir":"jetbrains/plugins/template-preview","tag_prefix":"jetbrains-template-preview-v"}')
+          fi
+          json="[$(IFS=,; echo "${matrix[*]}")]"
+          echo "releasing: ${json}"
+          echo "matrix=${json}" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: changes
+    if: needs.changes.outputs.matrix != '[]'
+    permissions:
+      contents: write
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.matrix) }}
+    env:
+      CERTIFICATE_CHAIN: ${{ secrets.CERTIFICATE_CHAIN }}
+      PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+      PRIVATE_KEY_PASSWORD: ${{ secrets.PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Build the plugin
+        id: build
+        working-directory: jetbrains
+        run: |
+          # The Marketplace rejects a version it already has; the run number only increases.
+          version="0.1.${GITHUB_RUN_NUMBER}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          tasks=("${{ matrix.project }}:test" "${{ matrix.project }}:buildPlugin")
+          if [ -n "$CERTIFICATE_CHAIN" ] && [ -n "$PRIVATE_KEY" ]; then
+            tasks+=("${{ matrix.project }}:signPlugin")
+          else
+            echo "Skipping signPlugin, because secrets.CERTIFICATE_CHAIN or secrets.PRIVATE_KEY is not set."
+          fi
+          ./gradlew "${tasks[@]}" -PpluginVersion="${version}" --max-workers=4
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NAME: ${{ matrix.name }}
+          VERSION: ${{ steps.build.outputs.version }}
+          TAG: ${{ matrix.tag_prefix }}${{ steps.build.outputs.version }}
+          DISTRIBUTIONS: jetbrains/${{ matrix.dir }}/build/distributions
+        run: |
+          # The signed zip is the only one the Marketplace should get, so it replaces the unsigned one.
+          asset=$(ls "$DISTRIBUTIONS"/*-signed.zip 2>/dev/null || ls "$DISTRIBUTIONS"/*.zip)
+          # The VS Code HMCTS Template Preview release keeps the "latest" flag.
+          gh release create "$TAG" "$asset" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes "${NAME} ${VERSION} for JetBrains IDEs, built from ${GITHUB_SHA}." \
+            --latest=false
+      - name: Publish to the JetBrains Marketplace
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ matrix.tag_prefix }}${{ steps.build.outputs.version }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run jetbrains-release.yml -f "tag=${TAG}" --ref "$BRANCH"
+
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      JETBRAINS_MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+    steps:
+      - name: Find the plugin for the tag
+        run: |
+          case "$TAG" in
+            jetbrains-builds-v*) echo "PLUGIN_ID=37204" >> "$GITHUB_ENV" ;;
+            jetbrains-notify-v*) echo "PLUGIN_ID=37203" >> "$GITHUB_ENV" ;;
+            jetbrains-template-preview-v*) echo "PLUGIN_ID=37202" >> "$GITHUB_ENV" ;;
+            *)
+              echo "::error::Unknown tag '${TAG}': expected jetbrains-builds-v<version>, jetbrains-notify-v<version> or jetbrains-template-preview-v<version>."
+              exit 1
+              ;;
+          esac
+      - name: Download the release's plugin zip
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p '*.zip' --dir plugin
+      - name: JetBrains Marketplace (skipped, no credential)
+        if: env.JETBRAINS_MARKETPLACE_TOKEN == ''
+        run: echo "Skipping the JetBrains Marketplace, because secrets.JETBRAINS_MARKETPLACE_TOKEN is not set."
+      - name: JetBrains Marketplace
+        if: env.JETBRAINS_MARKETPLACE_TOKEN != ''
+        run: |
+          curl --fail-with-body -sS \
+            -H "Authorization: Bearer ${JETBRAINS_MARKETPLACE_TOKEN}" \
+            -F "pluginId=${PLUGIN_ID}" \
+            -F "file=@$(ls plugin/*.zip)" \
+            https://plugins.jetbrains.com/plugin/uploadPlugin
