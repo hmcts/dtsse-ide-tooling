@@ -41,7 +41,7 @@ class SetCredentialsAction : DumbAwareAction() {
 
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
-        if (JenkinsService.getInstance(project).promptForCredentials()) RefreshListener.refreshAll(project)
+        JenkinsService.getInstance(project).promptForCredentials { RefreshListener.refreshAll(project) }
     }
 }
 

@@ -2,6 +2,7 @@ package uk.gov.hmcts.builds.ide
 
 import com.intellij.ide.BrowserUtil
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
@@ -10,6 +11,7 @@ import com.intellij.openapi.wm.StatusBar
 import com.intellij.openapi.wm.StatusBarWidget
 import com.intellij.openapi.wm.StatusBarWidgetFactory
 import com.intellij.util.Consumer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,6 +41,7 @@ class RepoStatusWidgetFactory : StatusBarWidgetFactory {
 
 /** Shows the last master build of the repo you are editing, and opens it on click. */
 class RepoStatusWidget(private val project: Project) : StatusBarWidget, StatusBarWidget.TextPresentation {
+    private val log = logger<RepoStatusWidget>()
     private val workspace = CftWorkspace.getInstance(project)
     private val jenkins = JenkinsService.getInstance(project)
     private val job: Job = SupervisorJob(BuildsProjectScope.of(project).coroutineContext.job)
@@ -83,27 +86,38 @@ class RepoStatusWidget(private val project: Project) : StatusBarWidget, StatusBa
         val request = latestRequest.incrementAndGet()
         val file = FileEditorManager.getInstance(project).selectedFiles.firstOrNull()?.let { runCatching { it.toNioPath() }.getOrNull() }
         scope.launch(Dispatchers.IO) {
-            val repo = file?.let(workspace::repoFor)
-            val client = repo?.let { jenkins.client() }
-            if (request != latestRequest.get()) return@launch
-            if (repo == null || client == null) {
-                show("", null, null)
-                return@launch
-            }
             try {
-                val base = jenkins.baseUrl
-                val build = lastMasterBuild(client, base, repo.name)
-                if (request != latestRequest.get()) return@launch
-                if (build == null) {
-                    show("${repo.name} master: no build", "Last master build of ${repo.name}", null)
-                } else {
-                    show("${repo.name} master ${statusWord(statusFromBuild(build))}", "Last master build of ${repo.name}", build.url)
-                }
-                jenkins.markReady()
-            } catch (e: JenkinsError) {
-                if (request != latestRequest.get()) return@launch
-                if (jenkins.handleError(e)) show("${repo.name}: no Jenkins job", "Last master build of ${repo.name}", null) else show("", null, null)
+                load(request, file)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.warn("Could not update the build status: ${e.message}", e)
+                if (request == latestRequest.get()) show("", null, null)
             }
+        }
+    }
+
+    private fun load(request: Long, file: java.nio.file.Path?) {
+        val repo = file?.let(workspace::repoFor)
+        val client = repo?.let { jenkins.client() }
+        if (request != latestRequest.get()) return
+        if (repo == null || client == null) {
+            show("", null, null)
+            return
+        }
+        try {
+            val base = jenkins.baseUrl
+            val build = lastMasterBuild(client, base, repo.name)
+            if (request != latestRequest.get()) return
+            if (build == null) {
+                show("${repo.name} master: no build", "Last master build of ${repo.name}", null)
+            } else {
+                show("${repo.name} master ${statusWord(statusFromBuild(build))}", "Last master build of ${repo.name}", build.url)
+            }
+            jenkins.markReady()
+        } catch (e: JenkinsError) {
+            if (request != latestRequest.get()) return
+            if (jenkins.handleError(e)) show("${repo.name}: no Jenkins job", "Last master build of ${repo.name}", null) else show("", null, null)
         }
     }
 

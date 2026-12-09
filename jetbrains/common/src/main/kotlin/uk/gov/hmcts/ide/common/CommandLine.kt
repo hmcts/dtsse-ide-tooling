@@ -1,6 +1,8 @@
 package uk.gov.hmcts.ide.common
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
 
 data class SplitCommand(val command: String, val args: List<String>)
 
@@ -28,6 +30,14 @@ fun findOnPath(
     }
     return null
 }
+
+/** Resolves [command] against [pathEnv] (pass the shell-environment PATH, not the IDE process's) so GUI launches find user tools. */
+fun resolveExecutable(
+    command: String,
+    pathEnv: String?,
+    windows: Boolean = System.getProperty("os.name").startsWith("Windows"),
+    exists: (String) -> Boolean = { Files.isExecutable(Path.of(it)) },
+): String? = findOnPath(command, pathEnv, exists, if (windows) listOf("", ".exe", ".cmd", ".bat") else listOf(""))
 
 enum class VpnState { UP, DOWN, UNKNOWN }
 

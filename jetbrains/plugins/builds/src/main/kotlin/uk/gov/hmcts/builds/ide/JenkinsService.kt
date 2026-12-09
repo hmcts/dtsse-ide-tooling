@@ -38,6 +38,10 @@ class JenkinsService(private val project: Project) : Disposable {
     @Volatile
     private var warnedAuth = false
 
+    init {
+        ApplicationManager.getApplication().messageBus.connect(this).subscribe(BuildsSettings.CHANGED, BuildsSettings.Listener { invalidate() })
+    }
+
     fun onStateChange(parent: Disposable, listener: () -> Unit) {
         listeners.add(listener)
         Disposer.register(parent) { listeners.remove(listener) }
@@ -77,8 +81,8 @@ class JenkinsService(private val project: Project) : Disposable {
 
     fun markReady() = setState(ServiceState.READY)
 
-    /** Asks for credentials. Returns true when they were stored. Must run on the EDT. */
-    fun promptForCredentials(): Boolean {
+    /** Asks for credentials. Returns true when they were stored; [onSaved] runs once they are saved and the service invalidated. Must run on the EDT. */
+    fun promptForCredentials(onSaved: () -> Unit = {}): Boolean {
         val dialog = CredentialsDialog(project, BuildsSettings.getInstance().state.jenkinsUrl, CredentialStore.storedUsername().orEmpty())
         if (!dialog.showAndGet()) return false
         ApplicationManager.getApplication().executeOnPooledThread {
@@ -86,6 +90,7 @@ class JenkinsService(private val project: Project) : Disposable {
             invalidate()
             markReady()
             BuildsSettings.getInstance().notifyChanged()
+            onSaved()
         }
         return true
     }

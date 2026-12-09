@@ -44,4 +44,15 @@ class CommandTest {
         assertEquals(VpnState.UNKNOWN, vpnStateFromExit(null, false))
         assertEquals(VpnState.UNKNOWN, vpnStateFromExit(127, true))
     }
+
+    @Test
+    fun resolvesAgainstTheGivenPathOnly() {
+        assertEquals("/b/gh", resolveExecutable("gh", "/a:/b", windows = false, exists = exists("/b/gh")))
+        assertNull(resolveExecutable("gh", "/a", windows = false, exists = exists("/b/gh")))
+    }
+
+    @Test
+    fun resolvesWindowsExtensions() {
+        assertEquals("/a/gh.exe", resolveExecutable("gh", "/a", windows = true, exists = exists("/a/gh.exe")))
+    }
 }
