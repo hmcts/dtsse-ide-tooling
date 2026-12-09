@@ -1,7 +1,7 @@
 // Fails unless every file the extension loads at runtime is in the vsix.
 import { readFileSync } from 'node:fs';
 
-const file = new URL('../hmcts-builds.vsix', import.meta.url);
+const file = new URL('../hmcts-cft-builds.vsix', import.meta.url);
 const zip = readFileSync(file);
 let eocd = zip.length - 22;
 while (eocd >= 0 && zip.readUInt32LE(eocd) !== 0x06054b50) eocd--;
@@ -18,7 +18,7 @@ for (let i = 0; i < entries; i++) {
   offset += 46 + nameLength + extraLength + commentLength;
 }
 
-const required = ['extension/dist/extension.cjs', 'extension/media/jenkins.svg', 'extension/media/icon.png'];
+const required = ['extension/dist/extension.cjs', 'extension/media/builds.svg', 'extension/media/icon.png'];
 const absent = required.filter((name) => !names.has(name));
 if (absent.length > 0) {
   console.error(`${file.pathname} is missing ${absent.join(', ')}`);

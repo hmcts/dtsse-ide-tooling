@@ -59,10 +59,10 @@ jobs:
           - directory: extensions/notify
             vsix: hmcts-notify
           - directory: extensions/jenkins
-            vsix: hmcts-builds
+            vsix: hmcts-cft-builds
             lint: true
-          - directory: extensions/jira
-            vsix: hmcts-jira-boards
+          - directory: extensions/boards
+            vsix: hmcts-boards
             lint: true
     steps:
       - uses: actions/checkout@v7
