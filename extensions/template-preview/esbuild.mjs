@@ -9,7 +9,12 @@ const pdfjsDir = dirname(require.resolve('pdfjs-dist/package.json'));
 const watch = process.argv.includes('--watch');
 // `--webview --outdir=<dir>` builds only the webview, its stylesheet and the pdf.js worker into <dir>, for hosts other than VS Code.
 // Those embed older Chromium builds than VS Code's Electron, so they get pdf.js's legacy build, which polyfills newer JavaScript.
-const webviewDir = process.argv.includes('--webview') ? process.argv.find((arg) => arg.startsWith('--outdir='))?.slice('--outdir='.length) : undefined;
+const webviewOnly = process.argv.includes('--webview');
+const webviewDir = process.argv.find((arg) => arg.startsWith('--outdir='))?.slice('--outdir='.length);
+if (webviewOnly && !webviewDir) {
+  console.error('--webview needs --outdir=<dir>');
+  process.exit(1);
+}
 
 const common = { bundle: true, sourcemap: true, logLevel: 'info' };
 const webviewConfig = {
@@ -45,7 +50,7 @@ const configs = [
   },
 ];
 
-if (webviewDir) {
+if (webviewOnly) {
   await mkdir(webviewDir, { recursive: true });
   const legacy = join(pdfjsDir, 'legacy/build');
   await esbuild.build({ ...webviewConfig, sourcemap: false, outfile: join(webviewDir, 'webview.js'), alias: { 'pdfjs-dist': join(legacy, 'pdf.mjs') } });

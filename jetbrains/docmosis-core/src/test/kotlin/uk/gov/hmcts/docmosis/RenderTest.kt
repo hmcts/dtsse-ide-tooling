@@ -268,4 +268,40 @@ class RenderTest {
         assertThrows<RenderOptionError> { renderFile(options(noRequest, data = null)) }
         assertNotNull(seen)
     }
+
+    @Test
+    fun `the JDK transport classifies a failure by its whole cause chain`() {
+        val unresolved = java.net.ConnectException().apply { initCause(java.nio.channels.UnresolvedAddressException()) }
+        val dns = JdkRenderTransport.classify(unresolved)
+        assertEquals("fetch failed", dns.message)
+        assertEquals("ENOTFOUND", dns.code)
+        assertEquals("UnresolvedAddressException", dns.causeMessage)
+
+        val wrappedHost = java.io.IOException("outer", java.net.UnknownHostException("doc-render.aat.platform.hmcts.net"))
+        assertEquals("ENOTFOUND", JdkRenderTransport.classify(wrappedHost).code)
+        assertEquals("doc-render.aat.platform.hmcts.net", JdkRenderTransport.classify(wrappedHost).causeMessage)
+
+        val refused = JdkRenderTransport.classify(java.io.IOException("outer", java.net.ConnectException("Connection refused")))
+        assertEquals("ECONNREFUSED", refused.code)
+        assertEquals("Connection refused", refused.causeMessage)
+
+        val tls = JdkRenderTransport.classify(java.io.IOException("outer", javax.net.ssl.SSLHandshakeException("PKIX path building failed")))
+        assertEquals("ERR_TLS_SSLHANDSHAKEEXCEPTION", tls.code)
+
+        val timeout = JdkRenderTransport.classify(java.io.IOException("outer", java.net.http.HttpTimeoutException("request timed out")))
+        assertTrue(timeout.timedOut)
+
+        val reset = JdkRenderTransport.classify(java.io.IOException("outer", java.io.IOException("Connection reset")))
+        assertEquals("ECONNRESET", reset.code)
+        assertEquals("Connection reset", reset.causeMessage)
+    }
+
+    @Test
+    fun `a cancel listener can be removed`() {
+        val signal = CancellationSignal()
+        var called = false
+        signal.onCancel { called = true }.invoke()
+        signal.cancel()
+        assertFalse(called)
+    }
 }

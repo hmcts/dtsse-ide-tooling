@@ -15,21 +15,6 @@ data class FieldIssue(val path: List<PathSegment>, val message: String) {
         JsonObject(linkedMapOf("path" to JsonArray(path.map { it.toJson() }), "message" to JsonPrimitive(message)))
 }
 
-/** A stable key for a data path, used to look an input up by the path it edits. */
-fun pathKey(path: List<PathSegment>): String = JsonArray(path.map { it.toJson() }).toString()
-
-/** A data path in the form `schemaPaths` uses: row indexes become `[]`, as in `items[].name`. */
-fun schemaPathOf(path: List<PathSegment>): String {
-    val out = StringBuilder()
-    for (segment in path) {
-        when (segment) {
-            is PathSegment.Index -> out.append("[]")
-            is PathSegment.Key -> if (out.isEmpty()) out.append(segment.name) else out.append('.').append(segment.name)
-        }
-    }
-    return out.toString()
-}
-
 /**
  * The problem with one value, or null when it is fine or can't be checked with certainty.
  * A date with no input format in the template isn't checked: the format Docmosis expects isn't known.

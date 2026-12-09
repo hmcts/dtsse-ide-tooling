@@ -37,4 +37,16 @@ class LibraryAuthTest {
         assertNull(ghToken { _, _ -> CommandOutput(0, "") })
         assertNull(ghToken { _, _ -> CommandOutput(1, "gho_abc") })
     }
+
+    @Test
+    fun `ProcessRunner times out a command that never exits, and passes the executable through`() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(java.io.File("/bin/sleep").canExecute())
+        val started = System.nanoTime()
+        org.junit.jupiter.api.Assertions.assertThrows(IOException::class.java) { ProcessRunner().run(listOf("/bin/sleep", "30"), 300) }
+        org.junit.jupiter.api.Assertions.assertTrue((System.nanoTime() - started) / 1_000_000 < 10_000)
+
+        val args = ArrayList<List<String>>()
+        ghToken("/opt/homebrew/bin/gh") { command, _ -> args.add(command); CommandOutput(0, "t") }
+        assertEquals("/opt/homebrew/bin/gh", args[0][0])
+    }
 }

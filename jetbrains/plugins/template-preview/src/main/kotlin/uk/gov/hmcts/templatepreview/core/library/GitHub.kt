@@ -66,7 +66,7 @@ object JdkGitHubHttp : GitHubHttp {
         val builder = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).GET()
         headers.forEach { (name, value) -> builder.header(name, value) }
         val future = client.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofByteArray())
-        signal?.onCancel { future.cancel(true) }
+        val unsubscribe = signal?.onCancel { future.cancel(true) }
         try {
             val response = future.get()
             val map = HashMap<String, String>()
@@ -83,6 +83,8 @@ object JdkGitHubHttp : GitHubHttp {
             throw IOException(e.cause?.message ?: e.message, e.cause)
         } catch (e: CompletionException) {
             throw IOException(e.cause?.message ?: e.message, e.cause)
+        } finally {
+            unsubscribe?.invoke()
         }
     }
 }

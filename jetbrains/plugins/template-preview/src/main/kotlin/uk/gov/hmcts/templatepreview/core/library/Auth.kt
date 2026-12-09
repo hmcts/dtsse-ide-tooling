@@ -1,7 +1,10 @@
 package uk.gov.hmcts.templatepreview.core.library
 
 import java.io.IOException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 enum class TokenSource { SAVED, ENV, GH }
 
@@ -35,23 +38,32 @@ fun interface CommandRunner {
 
 class ProcessRunner(private val environment: Map<String, String>? = null) : CommandRunner {
     override fun run(command: List<String>, timeoutMs: Long): CommandOutput {
-        val builder = ProcessBuilder(command)
+        val builder = ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD)
         environment?.let { builder.environment().putAll(it) }
         val process = builder.start()
-        process.outputStream.close()
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
+        try {
+            process.outputStream.close()
+            val output = CompletableFuture.supplyAsync { process.inputStream.bufferedReader().use { it.readText() } }
+            val text =
+                try {
+                    output.get(timeoutMs, TimeUnit.MILLISECONDS)
+                } catch (_: TimeoutException) {
+                    throw IOException("${command.first()} timed out")
+                } catch (e: ExecutionException) {
+                    throw IOException("${command.first()} failed: ${e.cause?.message}", e.cause)
+                }
+            if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) throw IOException("${command.first()} timed out")
+            return CommandOutput(process.exitValue(), text)
+        } finally {
             process.destroyForcibly()
-            throw IOException("${command.first()} timed out")
         }
-        return CommandOutput(process.exitValue(), output)
     }
 }
 
 /** The GitHub CLI's token for github.com, or null when `gh` isn't installed or signed in. */
-fun ghToken(run: CommandRunner = ProcessRunner()): String? =
+fun ghToken(executable: String = "gh", run: CommandRunner = ProcessRunner()): String? =
     try {
-        val output = run.run(listOf("gh", "auth", "token", "--hostname", "github.com"), 5000)
+        val output = run.run(listOf(executable, "auth", "token", "--hostname", "github.com"), 5000)
         output.stdout.trim().takeIf { output.exitCode == 0 && it.isNotEmpty() }
     } catch (_: IOException) {
         null

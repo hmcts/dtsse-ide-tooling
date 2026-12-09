@@ -24,6 +24,6 @@ object CredentialStore {
             TokenProvider(TokenSource.ENV) {
                 listOf("GITHUB_TOKEN", "GH_TOKEN").firstNotNullOfOrNull { EnvironmentUtil.getValue(it)?.takeIf(String::isNotBlank) }
             },
-            TokenProvider(TokenSource.GH) { ghToken(ProcessRunner(EnvironmentUtil.getEnvironmentMap())) },
+            TokenProvider(TokenSource.GH) { ghToken(run = ProcessRunner(EnvironmentUtil.getEnvironmentMap())) },
         )
 }

@@ -77,6 +77,7 @@ val buildWebview =
         inputs.dir(extensionDir.dir("src"))
         inputs.dir(extensionDir.dir("media"))
         inputs.file(extensionDir.file("esbuild.mjs"))
+        inputs.file(repoRoot.file("package-lock.json"))
         inputs.dir(repoRoot.dir("packages/docmosis-tools/lib"))
         outputs.dir(webviewBundle)
     }

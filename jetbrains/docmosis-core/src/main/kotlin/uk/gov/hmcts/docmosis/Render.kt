@@ -90,12 +90,13 @@ class CancellationSignal {
     }
 
     /** Runs [listener] on cancel, at once when already cancelled. */
-    fun onCancel(listener: () -> Unit) {
+    fun onCancel(listener: () -> Unit): () -> Unit {
         val now = synchronized(this) {
             if (!isCancelled) listeners.add(listener)
             isCancelled
         }
         if (now) listener()
+        return { synchronized(this) { listeners.remove(listener) } }
     }
 }
 
@@ -152,7 +153,7 @@ object JdkRenderTransport : RenderTransport {
             .POST(HttpRequest.BodyPublishers.ofByteArray(body))
             .build()
         val future: CompletableFuture<HttpResponse<ByteArray>> = client.sendAsync(http, HttpResponse.BodyHandlers.ofByteArray())
-        signal?.onCancel { future.cancel(true) }
+        val unsubscribe = signal?.onCancel { future.cancel(true) }
         try {
             val response = future.get()
             return RenderResponse(response.statusCode(), response.headers().firstValue("content-type").orElse(null), response.body())
@@ -167,18 +168,22 @@ object JdkRenderTransport : RenderTransport {
             throw classify(e.cause ?: e)
         } catch (e: CompletionException) {
             throw classify(e.cause ?: e)
+        } finally {
+            unsubscribe?.invoke()
         }
     }
 
+    /** Classifies by the whole cause chain, since the JDK wraps the real failure: an unresolved host arrives as a ConnectException. */
     internal fun classify(e: Throwable): TransportException {
-        val message = e.message ?: e.javaClass.simpleName
-        return when (e) {
-            is HttpTimeoutException -> TransportException(message, timedOut = true, cause = e)
-            is UnknownHostException, is UnresolvedAddressException -> TransportException("fetch failed", "ENOTFOUND", message, cause = e)
-            is ConnectException -> TransportException("fetch failed", "ECONNREFUSED", message, cause = e)
-            is SSLException -> TransportException("fetch failed", "ERR_TLS_${e.javaClass.simpleName.uppercase()}", message, cause = e)
-            else -> TransportException("fetch failed", "ECONNRESET", message, cause = e)
-        }
+        val chain = generateSequence(e) { it.cause }.take(10).toList()
+        fun detail(t: Throwable) = t.message ?: t.javaClass.simpleName
+        chain.firstOrNull { it is HttpTimeoutException }?.let { return TransportException(detail(it), timedOut = true, cause = e) }
+        chain.firstOrNull { it is UnknownHostException || it is UnresolvedAddressException }
+            ?.let { return TransportException("fetch failed", "ENOTFOUND", detail(it), cause = e) }
+        chain.firstOrNull { it is ConnectException }?.let { return TransportException("fetch failed", "ECONNREFUSED", detail(it), cause = e) }
+        chain.firstOrNull { it is SSLException }
+            ?.let { return TransportException("fetch failed", "ERR_TLS_${it.javaClass.simpleName.uppercase()}", detail(it), cause = e) }
+        return TransportException("fetch failed", "ECONNRESET", detail(chain.last()), cause = e)
     }
 }
 

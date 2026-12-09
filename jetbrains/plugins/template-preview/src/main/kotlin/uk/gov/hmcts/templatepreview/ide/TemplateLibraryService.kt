@@ -15,6 +15,7 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.util.concurrency.AppExecutorUtil
 import uk.gov.hmcts.templatepreview.core.errorMessage
 import uk.gov.hmcts.templatepreview.core.library.GitHubError
@@ -27,6 +28,7 @@ import uk.gov.hmcts.templatepreview.core.library.ViewState
 import uk.gov.hmcts.templatepreview.core.library.baseName
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The Templates tool window's data for one project: the listings of the configured libraries and the GitHub sign-in. */
 @Service(Service.Level.PROJECT)
@@ -36,6 +38,11 @@ class TemplateLibraryService(private val project: Project) : LibraryHost, Dispos
 
     @Volatile var state: ViewState = ViewState.LOADING
         private set
+
+    /** Counts the changes to the listings, so a view can tell whether the tree it built is current. */
+    private val version = AtomicInteger()
+
+    val listingsVersion: Int get() = version.get()
 
     @Volatile var message: String? = null
         private set
@@ -110,7 +117,14 @@ class TemplateLibraryService(private val project: Project) : LibraryHost, Dispos
         fire()
     }
 
-    override fun listingsChanged() = fire()
+    override fun listingsChanged() {
+        version.incrementAndGet()
+        fire()
+    }
+
+    override fun fileUpdated(file: Path) {
+        LocalFileSystem.getInstance().refreshNioFiles(listOf(file), true, false, null)
+    }
 
     override fun notifyError(error: Throwable) {
         val text = "HMCTS Template Preview: ${errorMessage(error)}"

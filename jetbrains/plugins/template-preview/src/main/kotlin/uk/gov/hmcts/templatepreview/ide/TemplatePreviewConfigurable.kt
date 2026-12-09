@@ -3,6 +3,7 @@ package uk.gov.hmcts.templatepreview.ide
 import com.intellij.openapi.options.BoundSearchableConfigurable
 import com.intellij.openapi.options.ConfigurationException
 import com.intellij.openapi.ui.DialogPanel
+import com.intellij.ui.components.JBTextArea
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
@@ -16,6 +17,7 @@ class TemplatePreviewConfigurable :
     BoundSearchableConfigurable("HMCTS Template Preview", "uk.gov.hmcts.templatepreview.settings", "uk.gov.hmcts.templatepreview.settings") {
     override fun createPanel(): DialogPanel {
         val state = TemplatePreviewSettings.getInstance().state
+        lateinit var libraries: JBTextArea
         return panel {
             group("Template Libraries") {
                 row {
@@ -27,14 +29,14 @@ class TemplatePreviewConfigurable :
                     )
                 }
                 row {
-                    textArea().rows(10).align(AlignX.FILL).bindText(state::templateLibraries)
+                    textArea().rows(10).align(AlignX.FILL).bindText(state::templateLibraries).applyToComponent { libraries = this }
                         .comment(
                             "A JSON array of <code>{\"repo\": \"owner/name\", \"ref\": \"…\", \"path\": \"folder\", \"label\": \"…\"}</code>. " +
                                 "Only <code>repo</code> is required; <code>ref</code> defaults to the default branch and <code>path</code> to the whole repository.",
                         )
                 }
                 row {
-                    button("Reset to Default") { state.templateLibraries = DEFAULT_LIBRARIES_JSON; reset() }
+                    button("Reset to Default") { libraries.text = DEFAULT_LIBRARIES_JSON }
                 }
             }
         }

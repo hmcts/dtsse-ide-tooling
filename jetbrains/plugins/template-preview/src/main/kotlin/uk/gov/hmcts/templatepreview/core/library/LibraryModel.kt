@@ -44,6 +44,9 @@ interface LibraryHost {
     fun offerSignIn(text: String)
 
     fun openPreview(file: Path)
+
+    /** The cached copy of a template that may be open was replaced on disk, so whatever shows it should reload. */
+    fun fileUpdated(file: Path)
 }
 
 class SignInNeeded : Exception("Not signed in to GitHub")
@@ -86,7 +89,10 @@ class LibraryModel(
 
     @Volatile private var signedOut = false
 
-    private var cachedLoaded = false
+    /** Guards the cached-listing load alone, so the event dispatch thread never waits on a lock held across token lookups. */
+    private val cacheLock = Any()
+
+    @Volatile private var cachedLoaded = false
 
     @Volatile private var started = false
 
@@ -165,7 +171,7 @@ class LibraryModel(
                 failedAt.remove(id)
             }
         }
-        synchronized(this) { cachedLoaded = false }
+        synchronized(cacheLock) { cachedLoaded = false }
         refreshView()
         if (started) {
             loadCached()
@@ -174,16 +180,18 @@ class LibraryModel(
     }
 
     /** Reads the persisted listings, without touching the network. */
-    @Synchronized
     fun loadCached() {
         if (cachedLoaded) return
-        cachedLoaded = true
-        for (library in libraries.filter { !listings.containsKey(it.id) }) {
-            try {
-                store.load(library)?.let { setListing(library, it) }
-            } catch (e: Exception) {
-                host.log("Couldn't read the cached list for ${library.label}: ${errorMessage(e)}")
+        synchronized(cacheLock) {
+            if (cachedLoaded) return
+            for (library in libraries.filter { !listings.containsKey(it.id) }) {
+                try {
+                    store.load(library)?.let { setListing(library, it) }
+                } catch (e: Exception) {
+                    host.log("Couldn't read the cached list for ${library.label}: ${errorMessage(e)}")
+                }
             }
+            cachedLoaded = true
         }
         updateState()
     }
@@ -394,7 +402,7 @@ class LibraryModel(
         val latest = listings[library.id]?.index?.templates?.firstOrNull { it.path == opened.path } ?: return
         if (latest.sha == opened.sha) return
         try {
-            download(library, latest)
+            host.fileUpdated(download(library, latest))
         } catch (error: Exception) {
             host.log("Couldn't update ${library.owner}/${library.repo}/${latest.path}: ${errorMessage(error)}")
         }

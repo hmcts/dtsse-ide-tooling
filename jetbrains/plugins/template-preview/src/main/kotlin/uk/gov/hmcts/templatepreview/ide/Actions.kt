@@ -124,7 +124,6 @@ class SearchTemplatesAction : AnAction(), DumbAware {
                 },
             )
             .setItemChosenCallback { service.open(it.library, it.template) }
-            .setNamerForFiltering { "${it.label} ${it.description}" }
             .createPopup()
             .showCenteredInCurrentWindow(project)
     }

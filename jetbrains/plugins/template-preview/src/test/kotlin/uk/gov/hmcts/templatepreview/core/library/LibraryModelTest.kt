@@ -33,6 +33,7 @@ private class RecordingHost : LibraryHost {
     val errors = CopyOnWriteArrayList<String>()
     val signIns = CopyOnWriteArrayList<String>()
     val opened = CopyOnWriteArrayList<Path>()
+    val updated = CopyOnWriteArrayList<Path>()
 
     @Volatile var state: ViewState? = null
 
@@ -59,6 +60,10 @@ private class RecordingHost : LibraryHost {
 
     override fun openPreview(file: Path) {
         opened.add(file)
+    }
+
+    override fun fileUpdated(file: Path) {
+        updated.add(file)
     }
 }
 
@@ -326,6 +331,7 @@ class LibraryModelTest {
         assertEquals("docx bytes", Files.readString(opened.file))
         held.open()
         awaitTrue("the newer version") { Files.readString(opened.file) == "docx bytes, version two" }
+        awaitTrue("the update notice") { host.updated.toList() == listOf(opened.file) }
         assertEquals(1, opened.moving.http.count("/git/blobs/$SHA2"))
     }
 
@@ -340,5 +346,19 @@ class LibraryModelTest {
             listOf("/repos/acme/letters/commits/HEAD" to "\"c1\""),
             opened.moving.http.calls.drop(before).map { it.pathAndQuery to it.headers["if-none-match"] },
         )
+    }
+
+    @Test
+    fun `listing the roots doesn't wait for a token lookup that is stuck`() {
+        async = true
+        val entered = Gate()
+        val stuck = Gate()
+        providers = listOf(TokenProvider(TokenSource.SAVED) { entered.open(); stuck.await(); "tok" })
+        val (model, _) = view()
+        pool.execute { model.revalidate(true) }
+        assertTrue(entered.await())
+        val listed = java.util.concurrent.CompletableFuture.supplyAsync({ model.children(null) }, pool)
+        assertEquals(emptyList<LibraryNode>(), listed.get(5, java.util.concurrent.TimeUnit.SECONDS))
+        stuck.open()
     }
 }

@@ -66,13 +66,6 @@ class ValidateTest {
     }
 
     @Test
-    fun `turns a data path into a key and a schema path`() {
-        assertEquals("""["items",1,"due"]""", pathKey(listOf(key("items"), index(1), key("due"))))
-        assertEquals("items[].due", schemaPathOf(listOf(key("items"), index(1), key("due"))))
-        assertEquals("a.b", schemaPathOf(listOf(key("a"), key("b"))))
-    }
-
-    @Test
     fun `validates a single value`() {
         assertNull(validateValue(ScalarSchema(ScalarKind.STRING), JsonPrimitive("x")))
     }

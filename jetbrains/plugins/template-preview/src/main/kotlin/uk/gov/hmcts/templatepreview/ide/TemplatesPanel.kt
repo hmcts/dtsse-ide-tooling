@@ -31,11 +31,13 @@ import javax.swing.BoxLayout
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.JTree
+import javax.swing.SwingUtilities
 import javax.swing.event.TreeWillExpandListener
 import javax.swing.event.TreeExpansionEvent
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 import javax.swing.tree.TreeSelectionModel
+import javax.swing.tree.TreePath
 
 object TemplateDataKeys {
     val NODE: DataKey<LibraryNode> = DataKey.create("HmctsTemplatePreview.Node")
@@ -53,6 +55,10 @@ class TemplatesPanel(private val project: Project, parent: Disposable) : JPanel(
     private val welcome = JPanel().apply { layout = BoxLayout(this, BoxLayout.Y_AXIS); border = JBUI.Borders.empty(12) }
     private val cards = JPanel(CardLayout())
 
+    /** The [TemplateLibraryService.listingsVersion] the tree was built from, or -1 when it holds nothing current. */
+    private var builtVersion = -1
+    private var loading = false
+
     init {
         tree.isRootVisible = false
         tree.showsRootHandles = true
@@ -63,10 +69,7 @@ class TemplatesPanel(private val project: Project, parent: Disposable) : JPanel(
             object : TreeWillExpandListener {
                 override fun treeWillExpand(event: TreeExpansionEvent) {
                     val row = event.path.lastPathComponent as? Row ?: return
-                    if (row.childCount == 1 && (row.firstChild as Row).node == null) {
-                        row.removeAllChildren()
-                        model.children(row.node).forEach { row.add(row(it)) }
-                    }
+                    populate(row)
                 }
 
                 override fun treeWillCollapse(event: TreeExpansionEvent) = Unit
@@ -97,20 +100,64 @@ class TemplatesPanel(private val project: Project, parent: Disposable) : JPanel(
 
         service.onChange(parent) { render() }
         service.refresh(false)
-        service.background { reload() }
+        reload()
+        render()
     }
 
+    /** Lists the roots off the event dispatch thread, since that may read the cached index, then rebuilds the tree. */
     private fun reload() {
-        val roots = model.children(null)
-        javax.swing.SwingUtilities.invokeLater { showRoots(roots) }
+        if (loading) return
+        loading = true
+        val version = service.listingsVersion
+        service.background {
+            try {
+                val roots = model.children(null)
+                SwingUtilities.invokeLater { showRoots(roots, version) }
+            } catch (e: Throwable) {
+                SwingUtilities.invokeLater { loading = false }
+                throw e
+            }
+        }
     }
 
-    private fun showRoots(roots: List<LibraryNode>) {
+    private fun showRoots(roots: List<LibraryNode>, version: Int) {
+        val expanded = TreeUtil.collectExpandedPaths(tree).mapNotNull(::nodesOf)
+        val selection = tree.selectionPath?.let(::nodesOf)
         val root = DefaultMutableTreeNode()
         roots.forEach { root.add(row(it)) }
         treeModel.setRoot(root)
-        if (roots.size == 1 && roots[0] is LibraryNode.Library) TreeUtil.expand(tree, 1)
+        if (expanded.isEmpty() && selection == null) {
+            if (roots.size == 1 && roots[0] is LibraryNode.Library) TreeUtil.expand(tree, 1)
+        } else {
+            expanded.sortedBy { it.size }.forEach { path -> findRow(path)?.let { tree.expandPath(TreePath(treeModel.getPathToRoot(it))) } }
+            selection?.let { path -> findRow(path)?.let { tree.selectionPath = TreePath(treeModel.getPathToRoot(it)) } }
+        }
+        builtVersion = version
+        loading = false
         render()
+    }
+
+    /** Replaces a folder's placeholder child with its contents, the first time it is shown. */
+    private fun populate(row: Row) {
+        if (row.childCount == 1 && (row.firstChild as Row).node == null) {
+            row.removeAllChildren()
+            model.children(row.node).forEach { row.add(row(it)) }
+        }
+    }
+
+    private fun nodesOf(path: TreePath): List<LibraryNode>? {
+        val nodes = path.path.mapNotNull { (it as? Row)?.node }
+        return nodes.takeIf { it.isNotEmpty() }
+    }
+
+    /** The row for a chain of nodes from the root, or null when the rebuilt tree no longer has it. */
+    private fun findRow(nodes: List<LibraryNode>): Row? {
+        var current: DefaultMutableTreeNode = treeModel.root as DefaultMutableTreeNode
+        for (node in nodes) {
+            if (current is Row) populate(current)
+            current = current.children().asSequence().filterIsInstance<Row>().firstOrNull { it.node == node } ?: return null
+        }
+        return current as? Row
     }
 
     private fun row(node: LibraryNode): Row {
@@ -127,9 +174,10 @@ class TemplatesPanel(private val project: Project, parent: Disposable) : JPanel(
         val showTree = state == ViewState.READY
         (cards.layout as CardLayout).show(cards, if (showTree) TREE else WELCOME)
         if (showTree) {
-            reload()
+            if (builtVersion != service.listingsVersion) reload()
             return
         }
+        builtVersion = -1
         welcome.removeAll()
         fun text(value: String) = welcome.add(JBLabel("<html>$value</html>").apply { alignmentX = 0f })
 

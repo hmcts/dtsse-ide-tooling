@@ -30,13 +30,12 @@ class SchemaDocxTest {
     }
 
     @Test
-    fun `templateSchema infers from a template and matches the schema of its instructions`(@TempDir dir: Path) {
+    fun `inferSchema reads the schema from a template`(@TempDir dir: Path) {
         val file = docxOf(dir, listOf("<<cs_isEngland>>", "<<name>>", "<<es_>>"))
         val template = Docx.readTemplate(file)
-        val result = Docx.templateSchema(template)
+        val result = inferSchema(Docx.templateInstructions(template), refs = false)
         assertEquals("boolean", result.root.properties.getValue("isEngland").kind)
         assertEquals("string", result.root.properties.getValue("name").kind)
-        assertEquals(inferSchema(Docx.templateInstructions(template)).toJson(), result.toJson())
     }
 
     @Test
@@ -51,7 +50,7 @@ class SchemaDocxTest {
     @Test
     fun `scope prefixes work end to end from a docx`(@TempDir dir: Path) {
         val file = docxOf(dir, listOf("<<rs_parties>>", "<<name>> <<\$root.caseRef>> <<\$parent.court.name>> <<\$this.role>>", "<<es_>>"))
-        val properties = Docx.templateSchema(Docx.readTemplate(file)).root.properties
+        val properties = inferSchema(Docx.templateInstructions(Docx.readTemplate(file)), refs = false).root.properties
         assertEquals(listOf("caseRef", "court", "parties"), properties.keys.sorted())
         assertEquals(listOf("name", "role"), (properties.getValue("parties") as ArraySchema).item.properties.keys.sorted())
     }

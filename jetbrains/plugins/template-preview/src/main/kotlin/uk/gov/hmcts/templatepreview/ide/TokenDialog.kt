@@ -30,7 +30,7 @@ class TokenDialog(project: Project?) : DialogWrapper(project) {
 
     override fun getPreferredFocusedComponent(): JComponent = token
 
-    override fun doValidate(): ValidationInfo? = if (token.password.isEmpty()) ValidationInfo("Enter a token.", token) else null
+    override fun doValidate(): ValidationInfo? = if (value.isEmpty()) ValidationInfo("Enter a token.", token) else null
 
     val value: String get() = String(token.password).trim()
 }

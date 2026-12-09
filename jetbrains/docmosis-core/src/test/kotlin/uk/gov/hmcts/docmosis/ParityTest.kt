@@ -20,7 +20,7 @@ import java.security.MessageDigest
 
 /**
  * Runs the Node library and the Kotlin port over the same .docx files and compares readTemplate, templateInstructions
- * and inferSchema. The repo commits no .docx, so the corpus is the fixtures the ported tests build (packed by both
+ * and inferSchema. The repo commits no .docx, so the corpus is the fixtures the ported tests build (packed by Node and by java.util.zip
  * implementations) plus every .docx under the directories (or files) in `PARITY_DOCX_DIRS` and every path listed in the file named by `PARITY_DOCX_LIST`. Skipped without `node`.
  */
 class ParityTest {
@@ -187,7 +187,14 @@ class ParityTest {
             }
             val packedByKotlin = tmp.resolve("kotlin-$name.docx")
             val packedByNode = tmp.resolve("node-$name.docx")
-            Docx.pack(src, packedByKotlin)
+            java.util.zip.ZipOutputStream(Files.newOutputStream(packedByKotlin)).use { zip ->
+                val names = listOf("[Content_Types].xml") + parts.keys
+                for (entry in names) {
+                    zip.putNextEntry(java.util.zip.ZipEntry(entry))
+                    zip.write(Files.readAllBytes(src.resolve(entry)))
+                    zip.closeEntry()
+                }
+            }
             node(script.toString(), "pack", lib, src.toString(), packedByNode.toString())
             files.add(packedByKotlin)
             files.add(packedByNode)
