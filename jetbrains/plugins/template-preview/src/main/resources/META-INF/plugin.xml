@@ -1,0 +1,66 @@
+<idea-plugin>
+  <id>uk.gov.hmcts.templatepreview</id>
+  <name>HMCTS Template Preview</name>
+  <vendor url="https://github.com/hmcts/dtsse-ide-tooling">HMCTS</vendor>
+
+  <description><![CDATA[
+    Preview Docmosis .docx templates through the hosted dtsse-doc-render service, and browse the templates
+    in GitHub repositories.
+  ]]></description>
+
+  <depends>com.intellij.modules.platform</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <fileEditorProvider implementation="uk.gov.hmcts.templatepreview.ide.PreviewEditorProvider"/>
+    <toolWindow id="HMCTS Templates" anchor="left" icon="/icons/templates.svg"
+                factoryClass="uk.gov.hmcts.templatepreview.ide.TemplatesToolWindowFactory"/>
+    <notificationGroup id="HMCTS Template Preview" displayType="BALLOON"/>
+    <applicationConfigurable parentId="tools" id="uk.gov.hmcts.templatepreview.settings" displayName="HMCTS Template Preview"
+                             instance="uk.gov.hmcts.templatepreview.ide.TemplatePreviewConfigurable"/>
+  </extensions>
+
+  <actions>
+    <action id="HmctsTemplatePreview.Preview" class="uk.gov.hmcts.templatepreview.ide.PreviewTemplateAction"
+            text="Preview Docmosis Template" description="Open the .docx in the HMCTS Template Preview"
+            icon="/icons/templates.svg">
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="after" relative-to-action="OpenInRightSplit"/>
+      <add-to-group group-id="EditorTabPopupMenu" anchor="last"/>
+    </action>
+    <action id="HmctsTemplatePreview.SearchTemplates" class="uk.gov.hmcts.templatepreview.ide.SearchTemplatesAction"
+            text="Search Templates" description="Search every library template by file name and folder"
+            icon="AllIcons.Actions.Find"/>
+    <action id="HmctsTemplatePreview.RefreshTemplates" class="uk.gov.hmcts.templatepreview.ide.RefreshTemplatesAction"
+            text="Refresh Templates" description="Check GitHub for changes to the template libraries"
+            icon="AllIcons.Actions.Refresh"/>
+    <action id="HmctsTemplatePreview.SignInToGitHub" class="uk.gov.hmcts.templatepreview.ide.SignInToGitHubAction"
+            text="Sign in to GitHub for Templates" description="Save a GitHub token for listing and downloading templates"
+            icon="AllIcons.Vcs.Vendors.Github"/>
+    <action id="HmctsTemplatePreview.ConfigureLibraries" class="uk.gov.hmcts.templatepreview.ide.ConfigureLibrariesAction"
+            text="Configure Template Libraries" description="Choose the GitHub repositories whose templates are listed"
+            icon="AllIcons.General.GearPlain"/>
+    <action id="HmctsTemplatePreview.OpenLibraryTemplate" class="uk.gov.hmcts.templatepreview.ide.OpenLibraryTemplateAction"
+            text="Preview Library Template" icon="/icons/templates.svg"/>
+
+    <group id="HmctsTemplatePreview.Toolbar">
+      <reference ref="HmctsTemplatePreview.SearchTemplates"/>
+      <reference ref="HmctsTemplatePreview.RefreshTemplates"/>
+      <reference ref="HmctsTemplatePreview.SignInToGitHub"/>
+      <reference ref="HmctsTemplatePreview.ConfigureLibraries"/>
+    </group>
+
+    <group id="HmctsTemplatePreview.ContextMenu">
+      <reference ref="HmctsTemplatePreview.OpenLibraryTemplate"/>
+      <separator/>
+      <reference ref="HmctsTemplatePreview.RefreshTemplates"/>
+    </group>
+
+    <group id="HmctsTemplatePreview.ToolsMenu" text="HMCTS Template Preview" popup="true">
+      <reference ref="HmctsTemplatePreview.Preview"/>
+      <reference ref="HmctsTemplatePreview.SearchTemplates"/>
+      <reference ref="HmctsTemplatePreview.RefreshTemplates"/>
+      <reference ref="HmctsTemplatePreview.SignInToGitHub"/>
+      <reference ref="HmctsTemplatePreview.ConfigureLibraries"/>
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+    </group>
+  </actions>
+</idea-plugin>

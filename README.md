@@ -11,7 +11,9 @@ Tooling for HMCTS template authors, as an npm workspaces monorepo.
 | [`extensions/jenkins`](extensions/jenkins) | HMCTS CFT Builds, a VS Code extension that watches HMCTS CFT Jenkins pipelines by team, alerts when your pull request builds finish and investigates failures with Claude. Published to the Marketplace. |
 | [`extensions/boards`](extensions/boards) | HMCTS Boards, a VS Code extension that works boards, backlogs and tickets through the Teamwork Graph CLI (`twg`): a sidebar of your work and boards, a drag-and-drop board, a ticket editor and a sprint backlog. Published to the Marketplace. |
 | [`jetbrains/plugins/builds`](jetbrains/plugins/builds) | HMCTS Builds for JetBrains IDEs, a native Kotlin port of the Jenkins extension. Built with Gradle. |
+| [`jetbrains/plugins/template-preview`](jetbrains/plugins/template-preview) | HMCTS Template Preview for JetBrains IDEs, a native Kotlin port of the Template Preview extension that runs its webview in the IDE's browser. Built with Gradle; Node is needed only to bundle the webview. |
 | [`jetbrains/common`](jetbrains/common) | Kotlin library shared by the JetBrains plugins, including a JCEF host for running the VS Code webview bundles. |
+| [`jetbrains/docmosis-core`](jetbrains/docmosis-core) | Kotlin port of `@hmcts-cft/docmosis-tools` (reading and checking `.docx` templates, schema inference and the dtsse-doc-render client), with no IDE or Node dependency. Used by the JetBrains plugins. |
 
 ## Build and test
 

@@ -23,4 +23,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "hmcts-ide-jetbrains"
 
-include(":common", ":plugins:builds")
+include(":common", ":docmosis-core", ":plugins:builds", ":plugins:template-preview")
