@@ -2,10 +2,12 @@ import * as vscode from 'vscode';
 import { BacklogPanels } from './adapters/backlogPanel';
 import { BoardPanels } from './adapters/boardPanel';
 import { BoardDirectory } from './adapters/boards';
+import { CardActions } from './adapters/cardActions';
 import { JiraService } from './adapters/service';
 import { readSettings } from './adapters/settings';
 import { TicketPanels } from './adapters/ticketPanel';
 import { JiraTree, type Node, RecentTickets } from './adapters/tree';
+import { parseCardContext } from './core/cardContext';
 import { boardUrl, browseUrl } from './core/format';
 import { isIssueKey } from './core/messages';
 import type { BoardRef, Sprint } from './core/types';
@@ -43,6 +45,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const openBacklog = (boardId: number) => void boardById(boardId).then((b) => backlogs.open(b));
   const boardPanels = new BoardPanels({ context, service, openTicket, openBacklog });
 
+  const cardActions = new CardActions({ service, boards: boardPanels, backlogs });
+
   const nodeBoard = (node: Node | undefined): BoardRef | undefined =>
     node && (node.kind === 'board' || node.kind === 'sprint' || node.kind === 'backlog')
       ? node.board
@@ -59,7 +63,10 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   const openUrl = (url: string) => vscode.env.openExternal(vscode.Uri.parse(url));
-  const urlOf = (node: Node | undefined): string | undefined => {
+  const urlOf = (arg: unknown): string | undefined => {
+    const card = parseCardContext(arg);
+    if (card) return browseUrl(readSettings().site, card.issueKey);
+    const node = arg as Node | undefined;
     if (node?.kind === 'issue') return browseUrl(readSettings().site, node.key);
     const board = nodeBoard(node);
     return board ? boardUrl(readSettings().site, board.projectKey, board.id) : undefined;
@@ -106,21 +113,23 @@ export function activate(context: vscode.ExtensionContext): void {
       const key =
         typeof arg === 'string'
           ? arg
-          : await vscode.window.showInputBox({
+          : (parseCardContext(arg)?.issueKey ??
+            (await vscode.window.showInputBox({
               title: 'Open Ticket',
               prompt: 'Ticket key, such as HDPI-1234',
               validateInput: (value) =>
                 isIssueKey(value.trim().toUpperCase()) ? undefined : 'Enter a key such as HDPI-1234',
-            });
+            })));
       const normalised = key?.trim().toUpperCase();
       if (normalised && isIssueKey(normalised)) openTicket(normalised);
     }),
-    vscode.commands.registerCommand('hmctsJira.openInJira', (node?: Node) => {
-      const url = urlOf(node);
+    vscode.commands.registerCommand('hmctsJira.openInJira', (arg?: unknown) => {
+      const url = urlOf(arg);
       if (url) void openUrl(url);
     }),
-    vscode.commands.registerCommand('hmctsJira.copyLink', async (node?: Node) => {
-      const url = urlOf(node);
+    ...cardActions.register(),
+    vscode.commands.registerCommand('hmctsJira.copyLink', async (arg?: unknown) => {
+      const url = urlOf(arg);
       if (url) await vscode.env.clipboard.writeText(url);
     }),
   );

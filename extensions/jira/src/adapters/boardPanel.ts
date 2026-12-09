@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { columnIndexOf, pickTransition } from '../core/board';
+import { columnForTransition, columnIndexOf, pickTransition } from '../core/board';
 import { errorText } from '../core/errors';
 import { boardJql } from '../core/jql';
 import { type BoardToHost, type BoardView, type HostToBoard, parseBoardMessage } from '../core/messages';
@@ -41,6 +41,15 @@ export class BoardPanels {
     const session = new BoardSession(this.deps, board, sprintId);
     this.sessions.set(board.id, session);
     session.onDispose(() => this.sessions.delete(board.id));
+  }
+
+  /** Starts a drop of the card into the column the transition leads to, so the move runs exactly as a drag would. */
+  dropViaMenu(boardId: number, key: string, transition: Transition): boolean {
+    return this.sessions.get(boardId)?.dropViaMenu(key, transition) ?? false;
+  }
+
+  applyIssue(issue: Issue): void {
+    for (const session of this.sessions.values()) session.applyIssue(issue);
   }
 
   dispose(): void {
@@ -90,6 +99,26 @@ class BoardSession {
   reveal(sprintId: number | undefined): void {
     this.host.panel.reveal();
     if (sprintId !== undefined && sprintId !== this.sprintId) void this.selectSprint(sprintId);
+  }
+
+  dropViaMenu(key: string, transition: Transition): boolean {
+    const config = this.config;
+    if (!config || !this.cache.get(key)) return false;
+    const column = columnForTransition(config, transition);
+    if (column < 0) return false;
+    this.host.panel.reveal(undefined, true);
+    this.host.post({ type: 'dropCard', key, column });
+    return true;
+  }
+
+  /** Shows a card that was changed outside the board, dropping it if it no longer belongs on the board. */
+  applyIssue(fresh: Issue): void {
+    const config = this.config;
+    if (!config || !this.cache.get(fresh.key)) return;
+    this.cache.patch([fresh]);
+    if (columnIndexOf(config, fresh.status.id) >= 0)
+      this.host.post({ type: 'issues', issues: [fresh], removed: [] });
+    else this.host.post({ type: 'issues', issues: [], removed: [fresh.key] });
   }
 
   onDispose(listener: () => void): void {

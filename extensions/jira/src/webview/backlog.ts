@@ -1,4 +1,5 @@
 import { BacklogModel } from '../core/backlog';
+import { cardContextJson } from '../core/cardContext';
 import type { BacklogToHost, BacklogView, HostToBacklog } from '../core/messages';
 import type { Issue } from '../core/types';
 import { avatar, errorView, getApi, priorityBadge, showToast, typeIcon } from './common';
@@ -64,7 +65,7 @@ function sectionElement(sprintId: number | null, items: Issue[]): HTMLElement {
     node.classList.add('over');
   });
   node.addEventListener('dragleave', (event) => {
-    if (event.target === node) node.classList.remove('over');
+    if (!node.contains(event.relatedTarget as Node | null)) node.classList.remove('over');
   });
   node.addEventListener('drop', (event) => {
     event.preventDefault();
@@ -80,7 +81,17 @@ function sectionElement(sprintId: number | null, items: Issue[]): HTMLElement {
 function row(issue: Issue): HTMLElement {
   const node = el(
     'div',
-    { class: 'row-item', draggable: true, 'data-key': issue.key, tabindex: '0' },
+    {
+      class: 'row-item',
+      draggable: 'true',
+      'data-key': issue.key,
+      tabindex: '0',
+      'data-vscode-context': cardContextJson({
+        issueKey: issue.key,
+        boardId: view?.board.id ?? 0,
+        view: 'backlog',
+      }),
+    },
     typeIcon(issue.type),
     el('span', { class: 'key' }, issue.key),
     el('span', { class: 'summary', title: issue.summary }, issue.summary),
@@ -143,6 +154,9 @@ window.addEventListener('message', (event: MessageEvent<HostToBacklog>) => {
       }
       return;
     }
+    case 'issues':
+      for (const issue of message.issues) model?.replace(issue);
+      return render();
     case 'toast':
       return showToast(message.level, message.message);
   }

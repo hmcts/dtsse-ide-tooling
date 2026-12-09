@@ -8,7 +8,7 @@ import {
   type HostToBacklog,
   parseBacklogMessage,
 } from '../core/messages';
-import type { BoardRef } from '../core/types';
+import type { BoardRef, Issue } from '../core/types';
 import { WebviewHost } from './panel';
 import type { JiraService } from './service';
 
@@ -29,6 +29,10 @@ export class BacklogPanels {
     const session = new BacklogSession(this.deps, board);
     this.sessions.set(board.id, session);
     session.host.onDidDispose(() => this.sessions.delete(board.id));
+  }
+
+  applyIssue(issue: Issue): void {
+    for (const session of this.sessions.values()) session.host.post({ type: 'issues', issues: [issue] });
   }
 
   dispose(): void {

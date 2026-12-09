@@ -1,4 +1,5 @@
 import { buildLanes, columnCounts, daysLeft, filterIssues, OptimisticMoves, wipState } from '../core/board';
+import { cardContextJson } from '../core/cardContext';
 import type { BoardToHost, BoardView, HostToBoard, TransitionRequest } from '../core/messages';
 import type { BoardConfig, Issue, Swimlane } from '../core/types';
 import { avatar, errorView, getApi, priorityBadge, showToast, transitionDialog, typeIcon } from './common';
@@ -197,7 +198,9 @@ function cellElement(cell: Issue[], index: number, board: BoardConfig): HTMLElem
     event.preventDefault();
     node.classList.add('over');
   });
-  node.addEventListener('dragleave', () => node.classList.remove('over'));
+  node.addEventListener('dragleave', (event) => {
+    if (!node.contains(event.relatedTarget as Node | null)) node.classList.remove('over');
+  });
   node.addEventListener('drop', (event) => {
     event.preventDefault();
     node.classList.remove('over');
@@ -214,7 +217,12 @@ function card(issue: Issue): HTMLElement {
   const busy = syncing.has(issue.key);
   const node = el('div', {
     class: `card${busy ? ' syncing' : ''}`,
-    draggable: !busy,
+    draggable: String(!busy),
+    'data-vscode-context': cardContextJson({
+      issueKey: issue.key,
+      boardId: view?.board.id ?? 0,
+      view: 'board',
+    }),
     'data-key': issue.key,
     tabindex: '0',
   });
@@ -339,6 +347,8 @@ window.addEventListener('message', (event: MessageEvent<HostToBoard>) => {
       return onInit(message.view);
     case 'issues':
       return onIssues(message.issues, message.removed);
+    case 'dropCard':
+      return drop(message.key, message.column);
     case 'transitionForm':
       return onTransitionForm(message.request);
     case 'moveResult':

@@ -47,3 +47,13 @@ describe('BacklogModel', () => {
     expect(source[0]?.issues).toHaveLength(1);
   });
 });
+
+describe('BacklogModel.replace', () => {
+  it('swaps the issue in place and reports whether it was there', () => {
+    const model = new BacklogModel([{ sprintId: null, issues: [issue('A-1'), issue('A-2')] }]);
+    const edited = { ...issue('A-2'), summary: 'changed' };
+    expect(model.replace(edited)).toBe(true);
+    expect(model.sections[0]?.issues[1]).toBe(edited);
+    expect(model.replace(issue('Z-9'))).toBe(false);
+  });
+});

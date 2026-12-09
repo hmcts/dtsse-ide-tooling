@@ -6,6 +6,7 @@ VS Code extension for working Jira boards, backlogs and tickets without leaving 
 - **Board**: sprint selector with goal and days left, text filter, the board's quick filters, swimlanes (none, epic, assignee), columns from the board configuration with counts and WIP limits. Drag a card to another column to transition it. Where the transition needs a field (such as a resolution), a form asks for it and an optional comment. The card moves at once and shows a spinner; if Jira refuses, it goes back and an error appears. A column that no transition reaches refuses the drop. Cards cannot be re-ranked, because `twg` has no rank command. While the board is visible it polls for tickets changed in the last two minutes and updates only those cards.
 - **Ticket** (double-click a card, click a tree item, or **Open Ticket...**): edit the summary inline, change status, edit the description (shown from Jira's document format, edited as markdown), assignee (me, unassign, search), priority, story points, labels and sprint, see links and subtasks, add comments and read the history. **Open in Jira** opens `https://<hmctsJira.site>/browse/KEY`.
 - **Backlog**: sprint sections and the backlog. Drag a row into a sprint or back to the backlog.
+- **Right-click a card or backlog row**: open the ticket or Jira, copy the key, link or "KEY summary", **Move to...** (the ticket's transitions; from a board it runs as a drop, so required fields use the board's form, elsewhere they are asked in quick inputs), assign to me, unassign, assign to a searched user, set points, set priority and add a comment. The card updates in the open board and backlog afterwards. **Create Branch** makes `feat/KEY-slug` from the remote default branch (`origin/HEAD`, else `origin/master` or `origin/main`) in the repository of the active editor's file, or one you pick. **Start Work** assigns you, moves the ticket to its first In Progress status and creates the branch. **Start with Claude** opens a terminal running `hai` with the ticket as the prompt, in that repository.
 
 ## Install
 
@@ -17,12 +18,13 @@ If `twg whoami` fails the sidebar offers **Sign In**, which opens a terminal run
 
 ## Settings
 
-| Setting                 | Default               |                                              |
-| ----------------------- | --------------------- | -------------------------------------------- |
-| `hmctsJira.twgPath`     | `twg`                 | Path to the `twg` command.                   |
-| `hmctsJira.site`        | `hmcts.atlassian.net` | Jira site used for links.                    |
-| `hmctsJira.boards`      | `[]`                  | Boards in the sidebar, by id or exact name.  |
-| `hmctsJira.pollSeconds` | `45`                  | How often a visible board looks for changes. |
+| Setting                   | Default               |                                              |
+| ------------------------- | --------------------- | -------------------------------------------- |
+| `hmctsJira.twgPath`       | `twg`                 | Path to the `twg` command.                   |
+| `hmctsJira.site`          | `hmcts.atlassian.net` | Jira site used for links.                    |
+| `hmctsJira.boards`        | `[]`                  | Boards in the sidebar, by id or exact name.  |
+| `hmctsJira.pollSeconds`   | `45`                  | How often a visible board looks for changes. |
+| `hmctsJira.claudeCommand` | `hai`                 | Command that **Start with Claude** runs.     |
 
 ## How a board is built
 

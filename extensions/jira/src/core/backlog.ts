@@ -18,6 +18,18 @@ export class BacklogModel {
     return this.sections.findIndex((s) => s.issues.some((i) => i.key === key));
   }
 
+  /** Replaces the copy of an issue that is already in a section, keeping its place. */
+  replace(issue: Issue): boolean {
+    for (const section of this.sections) {
+      const index = section.issues.findIndex((i) => i.key === issue.key);
+      if (index >= 0) {
+        section.issues[index] = issue;
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Moves an issue to the end of the section for a sprint and returns the sprint it left, or `undefined` when nothing moved. */
   move(key: string, sprintId: number | null): { from: number | null } | undefined {
     const from = this.sectionOf(key);

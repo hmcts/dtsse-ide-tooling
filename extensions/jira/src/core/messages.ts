@@ -40,6 +40,7 @@ export type HostToBoard =
   | { type: 'error'; message: string }
   | { type: 'init'; view: BoardView }
   | { type: 'issues'; issues: Issue[]; removed: string[] }
+  | { type: 'dropCard'; key: string; column: number }
   | { type: 'transitionForm'; request: TransitionRequest }
   | { type: 'moveResult'; key: string; ok: boolean; issue?: Issue; message?: string }
   | { type: 'toast'; level: ToastLevel; message: string };
@@ -113,6 +114,7 @@ export type HostToBacklog =
   | { type: 'error'; message: string }
   | { type: 'init'; view: BacklogView }
   | { type: 'moveResult'; key: string; ok: boolean; message?: string }
+  | { type: 'issues'; issues: Issue[] }
   | { type: 'toast'; level: ToastLevel; message: string };
 
 export type BacklogToHost =

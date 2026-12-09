@@ -5,6 +5,7 @@ export interface Settings {
   site: string;
   boards: (string | number)[];
   pollSeconds: number;
+  claudeCommand: string;
 }
 
 export function readSettings(): Settings {
@@ -17,5 +18,6 @@ export function readSettings(): Settings {
     site: config.get<string>('site', 'hmcts.atlassian.net').trim() || 'hmcts.atlassian.net',
     boards,
     pollSeconds: Math.max(10, config.get<number>('pollSeconds', 45)),
+    claudeCommand: config.get<string>('claudeCommand', 'hai').trim() || 'hai',
   };
 }

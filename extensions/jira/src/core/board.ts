@@ -164,3 +164,14 @@ export function initials(name: string | undefined): string {
   const last = parts.length > 1 ? (parts[parts.length - 1] ?? '') : '';
   return `${first[0] ?? ''}${last[0] ?? ''}`.toUpperCase();
 }
+
+/** The column a transition lands in, matched by status name like a drop, or -1 when the board has no such column. */
+export function columnForTransition(config: Pick<BoardConfig, 'columns'>, transition: Transition): number {
+  const name = transition.toName.toLowerCase();
+  return config.columns.findIndex((column) => column.statusNames.some((s) => s.toLowerCase() === name));
+}
+
+/** The first transition into an In Progress status, which is how a ticket is started. */
+export function startTransition(transitions: readonly Transition[]): Transition | undefined {
+  return transitions.find((t) => t.category.toLowerCase() === 'in progress');
+}

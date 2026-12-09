@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   buildLanes,
   columnCounts,
+  columnForTransition,
   columnIndexOf,
   daysLeft,
   filterIssues,
   initials,
   OptimisticMoves,
   pickTransition,
+  startTransition,
   wipState,
 } from '../src/core/board';
 import type { BoardConfig, Issue, Transition } from '../src/core/types';
@@ -221,5 +223,36 @@ describe('sprint helpers', () => {
     expect(initials('Mary Jane van Dyke')).toBe('MD');
     expect(initials('')).toBe('');
     expect(initials(undefined)).toBe('');
+  });
+});
+
+describe('transition helpers', () => {
+  const transition = (id: string, toName: string, category: string): Transition => ({
+    id,
+    name: `Go ${toName}`,
+    toName,
+    category,
+    fields: [],
+  });
+  const config = {
+    columns: [
+      { name: 'Open', statusIds: ['1'], statusNames: ['To Do'] },
+      { name: 'Doing', statusIds: ['2', '3'], statusNames: ['In Progress', 'In Review'] },
+    ],
+  };
+
+  it('places a transition in the column holding its target status, ignoring case', () => {
+    expect(columnForTransition(config, transition('1', 'in review', 'In Progress'))).toBe(1);
+    expect(columnForTransition(config, transition('2', 'Closed', 'Done'))).toBe(-1);
+  });
+
+  it('starts work with the first transition into an In Progress status', () => {
+    const list = [
+      transition('1', 'Closed', 'Done'),
+      transition('2', 'In Progress', 'In Progress'),
+      transition('3', 'In Review', 'In Progress'),
+    ];
+    expect(startTransition(list)?.id).toBe('2');
+    expect(startTransition([transition('1', 'Closed', 'Done')])).toBeUndefined();
   });
 });
