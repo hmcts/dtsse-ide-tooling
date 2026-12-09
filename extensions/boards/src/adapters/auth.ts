@@ -58,7 +58,7 @@ export class Auth implements vscode.Disposable {
   private async runSignIn(): Promise<void> {
     const terminal = vscode.window.createTerminal({
       name: 'twg login',
-      shellPath: readSettings().twgPath,
+      shellPath: readSettings().cliPath,
       shellArgs: ['login'],
     });
     terminal.show();

@@ -16,6 +16,8 @@ Developer notes, not shipped in the extension.
 
 Transitions name their target status (`toName`) but not its id, so a drop is matched to a column by status name.
 
+The `hmctsBoards.cliPath` setting overrides the executable; when empty the extension runs `twg` (`CLI_EXECUTABLE` in `src/core/twgClient.ts`).
+
 The client always passes `--output json --output-summary none` so twg prints plain JSON.
 
 ## Build and test

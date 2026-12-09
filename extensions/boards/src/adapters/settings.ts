@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
+import { CLI_EXECUTABLE } from '../core/twgClient';
 
 export interface Settings {
-  twgPath: string;
+  cliPath: string;
   site: string;
   boards: (string | number)[];
   pollSeconds: number;
@@ -14,7 +15,7 @@ export function readSettings(): Settings {
     .get<unknown[]>('boards', [])
     .filter((b): b is string | number => typeof b === 'string' || typeof b === 'number');
   return {
-    twgPath: config.get<string>('twgPath', 'twg').trim() || 'twg',
+    cliPath: config.get<string>('cliPath', '').trim() || CLI_EXECUTABLE,
     site: config.get<string>('site', '').trim(),
     boards,
     pollSeconds: Math.max(10, config.get<number>('pollSeconds', 45)),

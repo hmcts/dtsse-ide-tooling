@@ -1,7 +1,7 @@
 {
   "name": "hmcts-boards",
   "displayName": "HMCTS Boards",
-  "description": "Work your team's boards, backlogs and tickets from VS Code through the Teamwork Graph CLI (twg): drag cards between columns, edit tickets and start work on a branch.",
+  "description": "Work your team's boards, backlogs and tickets from VS Code: drag cards between columns, edit tickets and start work on a branch.",
   "version": "0.1.0",
   "publisher": "hmcts",
   "private": true,
@@ -23,8 +23,7 @@
     "hmcts",
     "board",
     "kanban",
-    "scrum",
-    "twg"
+    "scrum"
   ],
   "engines": {
     "vscode": "^1.90.0"
@@ -55,12 +54,12 @@
       {
         "view": "hmctsBoards.tree",
         "when": "hmctsBoards.state == signedOut",
-        "contents": "Sign in through the Teamwork Graph CLI (twg).\n[Sign In](command:hmctsBoards.signIn)"
+        "contents": "Sign in to see your boards.\n[Sign In](command:hmctsBoards.signIn)"
       },
       {
         "view": "hmctsBoards.tree",
         "when": "hmctsBoards.state == noCli",
-        "contents": "The twg command was not found. Install the Teamwork Graph CLI or set hmctsBoards.twgPath.\n[Open Settings](command:workbench.action.openSettings?%5B%22hmctsBoards.twgPath%22%5D)"
+        "contents": "The command-line tool the extension uses was not found. Install it or set hmctsBoards.cliPath.\n[Open Settings](command:workbench.action.openSettings?%5B%22hmctsBoards.cliPath%22%5D)"
       }
     ],
     "commands": [
@@ -355,15 +354,15 @@
     "configuration": {
       "title": "HMCTS Boards",
       "properties": {
-        "hmctsBoards.twgPath": {
+        "hmctsBoards.cliPath": {
           "type": "string",
-          "default": "twg",
-          "markdownDescription": "Path to the Teamwork Graph CLI (`twg`)."
+          "default": "",
+          "markdownDescription": "Path to the command-line tool the extension calls. Leave empty to use the default."
         },
         "hmctsBoards.site": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Site host name for links. Leave empty to use the site twg is signed in to."
+          "markdownDescription": "Site host name for links. Leave empty to use the signed-in site."
         },
         "hmctsBoards.boards": {
           "type": "array",

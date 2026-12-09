@@ -17,7 +17,7 @@ function setup(respond: (args: readonly string[]) => RunResult | Promise<RunResu
   };
   const client = createTwgClient({
     runner,
-    twgPath: () => '/bin/twg',
+    cliPath: () => '/bin/twg',
   });
   return { client, runs, calls: () => runs.filter((r) => r.args[0] !== 'auth') };
 }
@@ -182,7 +182,7 @@ describe('twgClient', () => {
         runner: async () => {
           throw Object.assign(new Error('spawn twg ENOENT'), { code: 'ENOENT' });
         },
-        twgPath: () => 'twg',
+        cliPath: () => 'twg',
       });
       await expect(missing.call(['x'])).rejects.toMatchObject({ kind: 'missingCli' });
       const timeout = createTwgClient({
