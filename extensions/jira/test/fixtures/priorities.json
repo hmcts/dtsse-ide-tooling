@@ -1,0 +1,91 @@
+{
+  "apiVersion": "v2",
+  "command": "jira.workitem.priorities.query",
+  "request": {
+    "site": "hmcts.atlassian.net"
+  },
+  "data": [
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10000",
+      "statusColor": "#d04437",
+      "description": "The problem will block progress (MUST)",
+      "name": "1-Highest",
+      "id": "10000"
+    },
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10001",
+      "statusColor": "#f15c75",
+      "description": "Serious problem that could block progress (SHOULD)",
+      "name": "2-High",
+      "id": "10001"
+    },
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10002",
+      "statusColor": "#f79232",
+      "description": "Has the potential to effect progress (COULD)",
+      "name": "3-Medium",
+      "id": "10002"
+    },
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10003",
+      "statusColor": "#707070",
+      "description": "Minor problem or easily worked around (WON'T)",
+      "name": "4-Low",
+      "id": "10003"
+    },
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/10004",
+      "statusColor": "#999999",
+      "description": "Trivial problem with little or no impact on progress",
+      "name": "5-Lowest",
+      "id": "10004"
+    },
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/1",
+      "statusColor": "#d04437",
+      "description": "This problem will block progress.",
+      "name": "Highest",
+      "id": "1"
+    },
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/2",
+      "statusColor": "#f15C75",
+      "description": "Serious problem that could block progress.",
+      "name": "High",
+      "id": "2"
+    },
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/3",
+      "statusColor": "#f79232",
+      "description": "Has the potential to affect progress.",
+      "name": "Medium",
+      "id": "3"
+    },
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/4",
+      "statusColor": "#707070",
+      "description": "Minor problem or easily worked around.",
+      "name": "Low",
+      "id": "4"
+    },
+    {
+      "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/priority/5",
+      "statusColor": "#999999",
+      "description": "Trivial problem with little or no impact on progress.",
+      "name": "Lowest",
+      "id": "5"
+    }
+  ],
+  "meta": {
+    "resourceClass": "entity",
+    "sourceMode": "native",
+    "resourceType": "jira.priority",
+    "backend": "agg",
+    "meta": {
+      "resourceClass": "entity",
+      "sourceMode": "rest",
+      "apiVersion": "rest-v3",
+      "resourceType": "jira.priority"
+    }
+  }
+}

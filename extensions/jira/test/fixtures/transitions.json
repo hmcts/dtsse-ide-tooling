@@ -1,0 +1,375 @@
+{
+  "apiVersion": "v2",
+  "command": "jira.workitem.transition",
+  "request": {
+    "idOrKey": "VIBE-759"
+  },
+  "data": {
+    "transitions": [
+      {
+        "id": "11",
+        "name": "In Progress",
+        "toName": "In Progress",
+        "category": "In Progress"
+      },
+      {
+        "id": "21",
+        "name": "New",
+        "toName": "New",
+        "category": "To Do"
+      },
+      {
+        "id": "31",
+        "name": "Ready for Progress",
+        "toName": "Ready for Progress",
+        "category": "To Do"
+      },
+      {
+        "id": "41",
+        "name": "Closed",
+        "toName": "Closed",
+        "category": "Done",
+        "fields": [
+          {
+            "fieldId": "fixVersions",
+            "fieldName": "Fix versions",
+            "required": false,
+            "source": "transition-screen",
+            "allowedValues": [
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/23596",
+                "id": "23596",
+                "name": "September",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2025-09-30",
+                "userReleaseDate": "30/Sep/25",
+                "projectId": 10120
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/23601",
+                "id": "23601",
+                "name": "October",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2025-11-05",
+                "userReleaseDate": "05/Nov/25",
+                "projectId": 10120
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/23600",
+                "id": "23600",
+                "name": "November",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2025-12-01",
+                "userReleaseDate": "01/Dec/25",
+                "projectId": 10120
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/23598",
+                "id": "23598",
+                "name": "December",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2026-01-06",
+                "userReleaseDate": "06/Jan/26",
+                "projectId": 10120
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/23602",
+                "id": "23602",
+                "name": "March",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2026-04-19",
+                "userReleaseDate": "19/Apr/26",
+                "projectId": 10120
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/23597",
+                "id": "23597",
+                "name": "May",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2026-05-31",
+                "userReleaseDate": "31/May/26",
+                "projectId": 10120
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/23603",
+                "id": "23603",
+                "name": "June",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2026-06-30",
+                "userReleaseDate": "30/Jun/26",
+                "projectId": 10120
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/23595",
+                "id": "23595",
+                "name": "July",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2026-07-30",
+                "userReleaseDate": "30/Jul/26",
+                "projectId": 10120
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/23599",
+                "id": "23599",
+                "name": "August",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2026-08-31",
+                "userReleaseDate": "31/Aug/26",
+                "projectId": 10120
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/27403",
+                "id": "27403",
+                "name": "September 26",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2026-09-30",
+                "userReleaseDate": "30/Sep/26",
+                "projectId": 10120
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/27406",
+                "id": "27406",
+                "description": "This release is to just clear the board. It contains old/redundant tickets.",
+                "name": "Withdrawn tickets",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2026-10-01",
+                "userReleaseDate": "01/Oct/26",
+                "projectId": 10120
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/27595",
+                "id": "27595",
+                "name": "October 26",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2026-10-31",
+                "userReleaseDate": "31/Oct/26",
+                "projectId": 10120
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/version/28111",
+                "id": "28111",
+                "name": "November 26",
+                "archived": false,
+                "released": true,
+                "releaseDate": "2026-11-30",
+                "userReleaseDate": "30/Nov/26",
+                "projectId": 10120
+              }
+            ],
+            "operations": ["set", "add", "remove"],
+            "schema": {
+              "type": "array",
+              "items": "version",
+              "system": "fixVersions"
+            }
+          },
+          {
+            "fieldId": "assignee",
+            "fieldName": "Assignee",
+            "required": false,
+            "source": "transition-screen",
+            "operations": ["set"],
+            "schema": {
+              "type": "user",
+              "system": "assignee"
+            }
+          },
+          {
+            "fieldId": "worklog",
+            "fieldName": "Log Work",
+            "required": false,
+            "source": "transition-screen",
+            "operations": ["add"],
+            "schema": {
+              "type": "array",
+              "items": "worklog",
+              "system": "worklog"
+            }
+          },
+          {
+            "fieldId": "resolution",
+            "fieldName": "Resolution",
+            "required": true,
+            "source": "transition-screen",
+            "allowedValues": [
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10000",
+                "id": "10000",
+                "name": "Done"
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10001",
+                "id": "10001",
+                "name": "Won't Do"
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10004",
+                "id": "10004",
+                "name": "Withdrawn"
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10002",
+                "id": "10002",
+                "name": "Duplicate"
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10003",
+                "id": "10003",
+                "name": "Cannot Reproduce"
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10037",
+                "id": "10037",
+                "name": "Tracked Elsewhere"
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10038",
+                "id": "10038",
+                "name": "Raised in Error"
+              }
+            ],
+            "operations": ["set"],
+            "schema": {
+              "type": "resolution",
+              "system": "resolution"
+            }
+          }
+        ],
+        "requirements": [
+          {
+            "fieldId": "resolution",
+            "fieldName": "Resolution",
+            "required": true,
+            "source": "transition-screen",
+            "allowedValues": [
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10000",
+                "id": "10000",
+                "name": "Done"
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10001",
+                "id": "10001",
+                "name": "Won't Do"
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10004",
+                "id": "10004",
+                "name": "Withdrawn"
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10002",
+                "id": "10002",
+                "name": "Duplicate"
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10003",
+                "id": "10003",
+                "name": "Cannot Reproduce"
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10037",
+                "id": "10037",
+                "name": "Tracked Elsewhere"
+              },
+              {
+                "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/api/3/resolution/10038",
+                "id": "10038",
+                "name": "Raised in Error"
+              }
+            ],
+            "operations": ["set"],
+            "schema": {
+              "type": "resolution",
+              "system": "resolution"
+            }
+          }
+        ]
+      },
+      {
+        "id": "51",
+        "name": "Test",
+        "toName": "Test",
+        "category": "In Progress"
+      },
+      {
+        "id": "61",
+        "name": "Acceptance",
+        "toName": "Acceptance",
+        "category": "In Progress"
+      },
+      {
+        "id": "71",
+        "name": "Prod Release",
+        "toName": "Prod Release",
+        "category": "In Progress"
+      },
+      {
+        "id": "81",
+        "name": "Code Review",
+        "toName": "Code Review",
+        "category": "In Progress"
+      },
+      {
+        "id": "91",
+        "name": "Ready for Test",
+        "toName": "Ready for Test",
+        "category": "In Progress"
+      },
+      {
+        "id": "101",
+        "name": "In Test",
+        "toName": "In Test",
+        "category": "In Progress"
+      },
+      {
+        "id": "111",
+        "name": "Ready for Sign Off",
+        "toName": "Ready for Sign Off",
+        "category": "In Progress"
+      },
+      {
+        "id": "121",
+        "name": "Prioritised Backlog",
+        "toName": "Prioritised Backlog",
+        "category": "In Progress"
+      },
+      {
+        "id": "131",
+        "name": "Next - Prioritised",
+        "toName": "Next - Prioritised",
+        "category": "To Do"
+      },
+      {
+        "id": "141",
+        "name": "Blocked",
+        "toName": "Blocked",
+        "category": "In Progress"
+      }
+    ]
+  },
+  "meta": {
+    "resourceClass": "entity",
+    "sourceMode": "native",
+    "resourceType": "jira.transition",
+    "backend": "agg",
+    "meta": {
+      "resourceClass": "entity",
+      "sourceMode": "rest",
+      "apiVersion": "rest-v3",
+      "resourceType": "jira.transition"
+    }
+  }
+}

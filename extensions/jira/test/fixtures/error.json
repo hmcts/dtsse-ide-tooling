@@ -1,0 +1,21 @@
+{
+  "ok": false,
+  "error": {
+    "code": "TWG_TOOL_EXECUTION_FAILED",
+    "kind": "twg_tool_execution_failed",
+    "message": "Issue does not exist or you do not have permission to see it.",
+    "statusCode": 404,
+    "traceId": "2913c9f8f50443c5991905e145cfcde2",
+    "requestId": "521c4682a51637250004903d72cc7f11",
+    "downstreamError": {
+      "message": "Issue does not exist or you do not have permission to see it.",
+      "statusCode": 404,
+      "service": "backend",
+      "traceId": "2913c9f8f50443c5991905e145cfcde2"
+    },
+    "retry": {
+      "recommended": false,
+      "guidance": "do_not_retry_unchanged"
+    }
+  }
+}

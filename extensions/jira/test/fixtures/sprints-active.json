@@ -1,0 +1,38 @@
+{
+  "apiVersion": "v2",
+  "command": "jira.board.sprints.query",
+  "request": {
+    "site": "hmcts.atlassian.net",
+    "boardId": "718",
+    "state": "active",
+    "current": false
+  },
+  "data": {
+    "sprints": [
+      {
+        "id": 997,
+        "self": "https://api.atlassian.com/ex/jira/00000000-0000-4000-8000-000000000000/rest/agile/1.0/sprint/997",
+        "state": "active",
+        "name": "Cath Sprint 3",
+        "startDate": "2025-10-29T10:29:36.607Z",
+        "endDate": "2025-11-11T09:00:00.000Z",
+        "originBoardId": 718,
+        "goal": ""
+      }
+    ],
+    "total": 1,
+    "isLast": true
+  },
+  "meta": {
+    "resourceClass": "entity",
+    "sourceMode": "native",
+    "resourceType": "jira.sprint",
+    "backend": "agg",
+    "meta": {
+      "resourceClass": "entity",
+      "sourceMode": "rest",
+      "apiVersion": "agile-v1",
+      "resourceType": "jira.sprint"
+    }
+  }
+}
