@@ -369,13 +369,68 @@ describe('Templates view', () => {
       await settle(provider);
       choose((_items, quick) => {
         quick.type('nope');
-        quick.accept(quick.items[0] as never);
+        quick.accept(quick.items.at(-1) as never);
       });
       await stub.commands.get(COMMANDS.switchRef)?.();
       await tick();
       expect(stub.errors.join('\n')).toMatch(/`nope` isn't a branch, tag or commit of acme\/letters/);
       expect(saved.size).toBe(0);
       expect(await rootLabels(provider)).toEqual(['sub', 'A.docx']);
+    });
+
+    it('keeps a matching pull request first, and puts a typed ref first only when it is a #number', async () => {
+      const { provider } = view(fakeFetch({ ...repo('letters'), ...pullRoutes() }));
+      await settle(provider);
+      const seen: string[][] = [];
+      choose((_items, quick) => {
+        for (const text of ['Fork', '#7', 'a b']) {
+          quick.type(text);
+          seen.push(quick.items.map((item) => (item as { label: string }).label));
+        }
+        quick.accept(quick.items.find((item) => (item as { choice?: { type: string } }).choice?.type === 'default') as never);
+      });
+      await stub.commands.get(COMMANDS.switchRef)?.();
+      expect(seen[0]?.at(-1)).toBe('$(arrow-right) Use Fork');
+      expect(seen[0]?.[0]).toBe('Default branch');
+      expect(seen[1]?.[0]).toBe('$(arrow-right) Use pull request #7');
+      expect(seen[2]?.[0]).toMatch(/isn't a valid/);
+    });
+
+    it("keeps the picker open on an item that isn't a choice", async () => {
+      const { provider } = view(fakeFetch({ ...repo('letters'), ...pullRoutes() }));
+      await settle(provider);
+      let hides = -1;
+      choose((_items, quick) => {
+        quick.type('a b');
+        quick.accept(quick.items[0] as never);
+        hides = quick.hides;
+        quick.accept(quick.items.find((item) => (item as { choice?: { type: string } }).choice?.type === 'default') as never);
+      });
+      await stub.commands.get(COMMANDS.switchRef)?.();
+      expect(hides).toBe(0);
+    });
+
+    it('keeps the active item when the pull requests arrive', async () => {
+      const held = gate();
+      const fetch = fakeFetch({
+        ...repo('letters'),
+        ...pullRoutes(),
+        '/repos/acme/letters/pulls?state=open&sort=updated&direction=desc&per_page=100': async () => (await held.wait, json([])),
+      });
+      const { provider } = view(fetch);
+      await settle(provider);
+      let active: string | undefined;
+      stub.onQuickPick = (quick) =>
+        void setTimeout(async () => {
+          const items = quick.items as Array<{ label: string }>;
+          quick.activeItems = [items.find((item) => item.label === 'Branches...') as never];
+          held.open();
+          await vi.waitFor(() => expect(quick.busy).toBe(false));
+          active = (quick.activeItems[0] as { label: string } | undefined)?.label;
+          quick.accept(quick.items[0] as never);
+        }, 10);
+      await stub.commands.get(COMMANDS.switchRef)?.();
+      expect(active).toBe('Branches...');
     });
 
     it('offers to go back when a chosen pull request later disappears', async () => {

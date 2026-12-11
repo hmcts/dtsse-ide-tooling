@@ -99,7 +99,9 @@ export interface RefItem {
 
 const SEPARATOR = -1;
 
-export function refItems(library: LibraryConfig, pulls: readonly PullSummary[] | undefined, pullsError?: string): RefItem[] {
+const truncatedItem = (count: number, what: string, hint: string): RefItem => ({ label: `Showing the first ${count} ${what} — ${hint}` });
+
+export function refItems(library: LibraryConfig, pulls: readonly PullSummary[] | undefined, pullsError?: string, pullsTruncated = false): RefItem[] {
   const configured = library.override ? library.configuredRef : library.ref;
   const active = library.ref;
   const items: RefItem[] = [
@@ -123,15 +125,28 @@ export function refItems(library: LibraryConfig, pulls: readonly PullSummary[] |
       choice: { type: 'pull', number: pr.number, title: pr.title },
     });
   }
+  if (pullsTruncated && pulls) items.push(truncatedItem(pulls.length, 'pull requests', 'type #number to use another'));
   return items;
 }
 
-export function branchItems(library: Pick<LibraryConfig, 'ref'>, branches: readonly BranchSummary[]): RefItem[] {
-  return branches.map((branch) => ({
+export function branchItems(library: Pick<LibraryConfig, 'ref'>, branches: readonly BranchSummary[], truncated = false): RefItem[] {
+  const items: RefItem[] = branches.map((branch) => ({
     label: `$(git-branch) ${branch.name}`,
     description: library.ref === branch.name ? 'current' : undefined,
     choice: { type: 'ref', ref: branch.name },
   }));
+  if (truncated) items.push(truncatedItem(branches.length, 'branches', 'go back and type a name to use another'));
+  return items;
+}
+
+/**
+ * Adds the item for what was typed. A `#123` or pull request URL, or text that isn't a valid ref, goes first;
+ * a plain name goes last so Enter picks the first matching branch or pull request rather than the typed text.
+ */
+export function withTypedItem<T>(items: T[], typed: T | undefined, text: string, library: Pick<LibraryConfig, 'owner' | 'repo'>): T[] {
+  if (!typed) return items;
+  const parsed = parseRefInput(text, library);
+  return !parsed.ok || parsed.pull !== undefined ? [typed, ...items] : [...items, typed];
 }
 
 /** The item offered for what has been typed, or undefined when the text is empty. */

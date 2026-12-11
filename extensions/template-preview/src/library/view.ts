@@ -6,9 +6,9 @@ import { ghToken, resolveToken, type Token } from './auth';
 import { BlobCache } from './blobCache';
 import { applyOverrides, baseIdOf, DEFAULT_LIBRARIES, LIBRARIES_SETTING, parseLibraries, type LibraryConfig, type RefOverride } from './config';
 import { baseName, FolderMap, formatSize, searchItems, type SearchItem } from './folderMap';
-import { GitHubClient, GitHubError, type FetchLike, type Template } from './github';
+import { GitHubClient, GitHubError, type FetchLike, type PullSummary, type Template } from './github';
 import { IndexStore, MIN_CHECK_INTERVAL_MS, type LibraryIndex } from './indexStore';
-import { branchItems, describeLibraryRef, parseRefInput, pullNumber, pullRef, refItems, RefOverrides, typedItem, type RefItem } from './refs';
+import { branchItems, describeLibraryRef, parseRefInput, pullNumber, pullRef, refItems, RefOverrides, typedItem, withTypedItem, type RefItem } from './refs';
 
 export const TEMPLATES_VIEW = 'hmctsTemplatePreview.templates';
 export const COMMANDS = {
@@ -514,28 +514,36 @@ export class TemplateLibraryView implements vscode.TreeDataProvider<Node>, vscod
     pick.title = `Branch or pull request of ${library.owner}/${library.repo}`;
     pick.placeholder = 'Type a branch, tag, commit, #123 or a pull request URL, or pick one';
     pick.matchOnDescription = true;
-    let pulls: Awaited<ReturnType<GitHubClient['pulls']>> | undefined;
+    let pulls: PullSummary[] | undefined;
+    let pullsTruncated = false;
     let pullsError: string | undefined;
-    const fill = (): void => {
+    const fill = (keepActive = false): void => {
       const typed = typedItem(pick.value, library);
-      const items = refItems(library, pulls, pullsError).map(toQuickPickItem);
-      pick.items = typed ? [typed, ...items] : items;
+      const items = refItems(library, pulls, pullsError, pullsTruncated).map(toQuickPickItem);
+      const kept = keepActive ? pick.activeItems[0] : undefined;
+      pick.items = withTypedItem(items, typed && toQuickPickItem(typed), pick.value, library);
+      const same = kept && pick.items.find((item) => item.label === kept.label && item.choice?.type === kept.choice?.type);
+      if (same && same !== pick.items[0]) pick.activeItems = [same];
     };
     fill();
     pick.busy = true;
     void this.withClient((client) => client.pulls(library.owner, library.repo))
-      .then((found) => (pulls = found))
+      .then((found) => {
+        pulls = found.items;
+        pullsTruncated = found.truncated;
+      })
       .catch((error) => (pullsError = error instanceof SignInNeeded ? 'sign in to GitHub first' : message(error)))
       .finally(() => {
         pick.busy = false;
-        fill();
+        fill(true);
       });
-    pick.onDidChangeValue(fill);
+    pick.onDidChangeValue(() => fill());
 
     const selected = await new Promise<{ item: PickItem; text: string } | undefined>((resolve) => {
       pick.onDidAccept(() => {
         const [item] = pick.selectedItems;
-        resolve(item ? { item, text: pick.value } : undefined);
+        if (!item?.choice) return;
+        resolve({ item, text: pick.value });
         pick.hide();
       });
       pick.onDidHide(() => resolve(undefined));
@@ -561,7 +569,7 @@ export class TemplateLibraryView implements vscode.TreeDataProvider<Node>, vscod
       case 'branches': {
         const branch = await vscode.window.showQuickPick(
           this.withClient((client) => client.branches(library.owner, library.repo)).then(
-            (branches) => branchItems(library, branches).map(toQuickPickItem),
+            ({ items, truncated }) => branchItems(library, items, truncated).map(toQuickPickItem),
             (error) => {
               void vscode.window.showErrorMessage(`HMCTS Template Preview: Couldn't list branches: ${error instanceof SignInNeeded ? 'sign in to GitHub first' : message(error)}`);
               return [];

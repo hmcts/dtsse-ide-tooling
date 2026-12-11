@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyOverrides, parseLibraries } from '../src/library/config';
-import { branchItems, describeRef, parseRefInput, pullNumber, RefOverrides, refItems, typedItem } from '../src/library/refs';
+import { branchItems, describeRef, parseRefInput, pullNumber, RefOverrides, refItems, typedItem, withTypedItem } from '../src/library/refs';
 import type { PullSummary } from '../src/library/github';
 
 const lib = { owner: 'hmcts', repo: 'rdo-docmosis' };
@@ -127,5 +127,21 @@ describe('quick pick items', () => {
     expect(typedItem('release', lib)).toMatchObject({ label: '$(arrow-right) Use release', choice: { type: 'typed' } });
     expect(typedItem('a b', lib)).toMatchObject({ label: expect.stringContaining('isn\'t a valid') });
     expect(typedItem('a b', lib)?.choice).toBeUndefined();
+  });
+
+  it('puts a plain typed name after the matches, and a #number or error before them', () => {
+    const items = ['match'];
+    expect(withTypedItem(items, 'typed', 'hearing', lib)).toEqual(['match', 'typed']);
+    expect(withTypedItem(items, 'typed', '#12', lib)).toEqual(['typed', 'match']);
+    expect(withTypedItem(items, 'typed', 'https://github.com/hmcts/rdo-docmosis/pull/4', lib)).toEqual(['typed', 'match']);
+    expect(withTypedItem(items, 'typed', 'a b', lib)).toEqual(['typed', 'match']);
+    expect(withTypedItem(items, undefined, '', lib)).toEqual(['match']);
+  });
+
+  it('says when a list was cut short', () => {
+    expect(branchItems(library!, [{ name: 'main' }], true).at(-1)?.label).toBe('Showing the first 1 branches — go back and type a name to use another');
+    expect(branchItems(library!, [{ name: 'main' }]).some((item) => !item.choice)).toBe(false);
+    expect(refItems(library!, pulls, undefined, true).at(-1)?.label).toMatch(/^Showing the first 2 pull requests/);
+    expect(refItems(library!, pulls).at(-1)?.choice).toBeDefined();
   });
 });

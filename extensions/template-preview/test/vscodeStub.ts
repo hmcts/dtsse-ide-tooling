@@ -224,8 +224,10 @@ export class FakeQuickPick<T = Record<string, unknown>> {
   placeholder = '';
   matchOnDescription = false;
   busy = false;
-  items: T[] = [];
+  private current: T[] = [];
   selectedItems: T[] = [];
+  activeItems: T[] = [];
+  hides = 0;
   value = '';
   private accepted: Listener<void>[] = [];
   private changed: Listener<string>[] = [];
@@ -233,10 +235,19 @@ export class FakeQuickPick<T = Record<string, unknown>> {
   onDidAccept = (listener: Listener<void>) => (this.accepted.push(listener), disposable);
   onDidChangeValue = (listener: Listener<string>) => (this.changed.push(listener), disposable);
   onDidHide = (listener: Listener<void>) => (this.hidden.push(listener), disposable);
+  /** Replacing the items makes the first one active, as in VS Code. */
+  get items(): T[] {
+    return this.current;
+  }
+  set items(items: T[]) {
+    this.current = items;
+    this.activeItems = items.length > 0 ? [items[0]!] : [];
+  }
   show(): void {
     stub.onQuickPick?.(this as unknown as FakeQuickPick);
   }
   hide(): void {
+    this.hides++;
     this.hidden.forEach((listener) => listener());
   }
   dispose(): void {}

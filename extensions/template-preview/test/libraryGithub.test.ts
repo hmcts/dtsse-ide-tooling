@@ -199,7 +199,7 @@ describe('GitHub client refs and pull requests', () => {
   it('reports a missing pull request', async () => {
     const error = await failure(new GitHubClient(fakeFetch({}), 'tok').commit('acme', 'letters', 'pull/99'));
     expect(error.kind).toBe('refNotFound');
-    expect(error.message).toBe("Pull request #99 doesn't exist in acme/letters, or the GitHub account you're signed in with can't see it.");
+    expect(error.message).toBe("Pull request #99 doesn't exist in acme/letters, or the repository isn't visible to the GitHub account you're signed in with.");
   });
 
   it('reports an unknown branch, which GitHub answers with 404 or 422', async () => {
@@ -208,6 +208,7 @@ describe('GitHub client refs and pull requests', () => {
       const error = await failure(new GitHubClient(fetch, 'tok').commit('acme', 'letters', 'nope'));
       expect(error.kind).toBe('refNotFound');
       expect(error.message).toContain("`nope` isn't a branch, tag or commit of acme/letters");
+      expect(error.message.includes('visible to the GitHub account')).toBe(status === 404);
     }
   });
 
@@ -220,7 +221,9 @@ describe('GitHub client refs and pull requests', () => {
           { number: 9, title: 'Deleted fork', user: { login: 'bob' }, head: { ref: 'gone', repo: null, user: { login: 'bob' } } },
         ]),
     });
-    expect(await new GitHubClient(fetch, 'tok').pulls('acme', 'letters')).toEqual([
+    const listing = await new GitHubClient(fetch, 'tok').pulls('acme', 'letters');
+    expect(listing.truncated).toBe(false);
+    expect(listing.items).toEqual([
       { number: 7, title: 'Fork', author: 'dev', headBranch: 'fix', headOwner: 'dev', fork: true, draft: true },
       { number: 8, title: 'Local', author: 'ann', headBranch: 'feat', headOwner: 'acme', fork: false, draft: false },
       { number: 9, title: 'Deleted fork', author: 'bob', headBranch: 'gone', headOwner: 'bob', fork: true, draft: false },
@@ -236,6 +239,8 @@ describe('GitHub client refs and pull requests', () => {
       '/repos/acme/letters/branches?per_page=100&page=3': page('c', '4'),
       '/repos/acme/letters/branches?per_page=100&page=4': page('d'),
     });
-    expect((await new GitHubClient(fetch, 'tok').branches('acme', 'letters')).map((b) => b.name)).toEqual(['a', 'b', 'c']);
+    const { items, truncated } = await new GitHubClient(fetch, 'tok').branches('acme', 'letters');
+    expect(items.map((b) => b.name)).toEqual(['a', 'b', 'c']);
+    expect(truncated).toBe(true);
   });
 });
