@@ -514,6 +514,7 @@ export class TemplateLibraryView implements vscode.TreeDataProvider<Node>, vscod
     pick.title = `Branch or pull request of ${library.owner}/${library.repo}`;
     pick.placeholder = 'Type a branch, tag, commit, #123 or a pull request URL, or pick one';
     pick.matchOnDescription = true;
+    (pick as { sortByLabel?: boolean }).sortByLabel = false;
     let pulls: PullSummary[] | undefined;
     let pullsTruncated = false;
     let pullsError: string | undefined;

@@ -55,6 +55,12 @@ describe('overrides layered over the configured libraries', () => {
     expect(orders).toBe(libraries[1]);
   });
 
+  it('keeps a library at its configured ref when its override would collide with an earlier one', () => {
+    const { libraries: pair } = parseLibraries([{ repo: 'acme/orders', ref: 'a' }, { repo: 'acme/orders', ref: 'b' }]);
+    const result = applyOverrides(pair, { 'acme/orders@b:': { ref: 'a' } });
+    expect(result.map((l) => l.id)).toEqual(['acme/orders@a:', 'acme/orders@b:']);
+  });
+
   it('ignores an override equal to the configured ref', () => {
     expect(applyOverrides(libraries, { 'acme/orders@:': { ref: undefined as never } })).toEqual(libraries);
     expect(applyOverrides(libraries, { 'acme/letters@release:forms': { ref: 'release' } })).toEqual(libraries);
@@ -134,7 +140,7 @@ describe('quick pick items', () => {
     expect(withTypedItem(items, 'typed', 'hearing', lib)).toEqual(['match', 'typed']);
     expect(withTypedItem(items, 'typed', '#12', lib)).toEqual(['typed', 'match']);
     expect(withTypedItem(items, 'typed', 'https://github.com/hmcts/rdo-docmosis/pull/4', lib)).toEqual(['typed', 'match']);
-    expect(withTypedItem(items, 'typed', 'a b', lib)).toEqual(['typed', 'match']);
+    expect(withTypedItem(items, 'typed', 'a b', lib)).toEqual(['match', 'typed']);
     expect(withTypedItem(items, undefined, '', lib)).toEqual(['match']);
   });
 

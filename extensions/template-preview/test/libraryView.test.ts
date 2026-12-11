@@ -393,7 +393,8 @@ describe('Templates view', () => {
       expect(seen[0]?.at(-1)).toBe('$(arrow-right) Use Fork');
       expect(seen[0]?.[0]).toBe('Default branch');
       expect(seen[1]?.[0]).toBe('$(arrow-right) Use pull request #7');
-      expect(seen[2]?.[0]).toMatch(/isn't a valid/);
+      expect(seen[2]?.at(-1)).toMatch(/isn't a valid/);
+      expect(seen[2]?.[0]).toBe('Default branch');
     });
 
     it("keeps the picker open on an item that isn't a choice", async () => {
@@ -402,7 +403,7 @@ describe('Templates view', () => {
       let hides = -1;
       choose((_items, quick) => {
         quick.type('a b');
-        quick.accept(quick.items[0] as never);
+        quick.accept(quick.items.at(-1) as never);
         hides = quick.hides;
         quick.accept(quick.items.find((item) => (item as { choice?: { type: string } }).choice?.type === 'default') as never);
       });

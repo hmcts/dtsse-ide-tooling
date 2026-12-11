@@ -140,13 +140,13 @@ export function branchItems(library: Pick<LibraryConfig, 'ref'>, branches: reado
 }
 
 /**
- * Adds the item for what was typed. A `#123` or pull request URL, or text that isn't a valid ref, goes first;
- * a plain name goes last so Enter picks the first matching branch or pull request rather than the typed text.
+ * Adds the item for what was typed. A `#123` or pull request URL goes first;
+ * a plain name, or text that isn't a valid ref, goes last so Enter picks the first matching branch or pull request rather than the typed text.
  */
 export function withTypedItem<T>(items: T[], typed: T | undefined, text: string, library: Pick<LibraryConfig, 'owner' | 'repo'>): T[] {
   if (!typed) return items;
   const parsed = parseRefInput(text, library);
-  return !parsed.ok || parsed.pull !== undefined ? [typed, ...items] : [...items, typed];
+  return parsed.ok && parsed.pull !== undefined ? [typed, ...items] : [...items, typed];
 }
 
 /** The item offered for what has been typed, or undefined when the text is empty. */
