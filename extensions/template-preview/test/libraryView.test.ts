@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as vscodeTypes from 'vscode';
-import { gitBlobSha } from '../src/library/blobCache';
+import { gitBlobSha, refFolder } from '../src/library/blobCache';
 import { MIN_CHECK_INTERVAL_MS } from '../src/library/indexStore';
 import { COMMANDS, TemplateLibraryView, type Node } from '../src/library/view';
 import { VIEW_TYPE } from '../src/previewProvider';
 import { blobEntry, fakeFetch, gate, json, unauthorized } from './libraryFakes';
-import { stub, type TreeItem } from './vscodeStub';
+import { stub, type FakeQuickPick, type TreeItem } from './vscodeStub';
 
 const DOCX = new TextEncoder().encode('docx bytes');
 const SHA = gitBlobSha(DOCX);
@@ -24,13 +24,18 @@ function repo(name: string, files = [blobEntry('forms/A.docx', SHA, DOCX.length)
   };
 }
 
-function view(fetch = fakeFetch({ ...repo('letters'), ...repo('orders') }), gh: () => Promise<string | undefined> = async () => undefined) {
+function view(
+  fetch = fakeFetch({ ...repo('letters'), ...repo('orders') }),
+  gh: () => Promise<string | undefined> = async () => undefined,
+  saved = new Map<string, unknown>(),
+) {
   const storage = mkdtempSync(join(tmpdir(), 'tp-view-'));
-  const context = { globalStorageUri: { fsPath: storage } } as unknown as vscodeTypes.ExtensionContext;
+  const workspaceState = { get: (key: string, fallback: unknown) => saved.get(key) ?? fallback, update: async (key: string, value: unknown) => void saved.set(key, value) };
+  const context = { globalStorageUri: { fsPath: storage }, workspaceState } as unknown as vscodeTypes.ExtensionContext;
   const lines: string[] = [];
   const output = { appendLine: (line: string) => lines.push(line) } as unknown as vscodeTypes.OutputChannel;
   const provider = new TemplateLibraryView(context, output, { fetch, ghToken: gh });
-  return { provider, fetch, storage, lines };
+  return { provider, fetch, storage, lines, saved };
 }
 
 const changeSettings = (settings: Record<string, unknown>) => {
@@ -279,6 +284,133 @@ describe('Templates view', () => {
       expect(fetch.calls.slice(before).map((call) => [new URL(call.url).pathname, call.headers['if-none-match']])).toEqual([
         ['/repos/acme/letters/commits/HEAD', '"c1"'],
       ]);
+    });
+  });
+
+  describe('switching branch or pull request', () => {
+    const pulls = [
+      { number: 7, title: 'Fork change', user: { login: 'dev' }, head: { ref: 'fix', sha: 'f1', repo: { full_name: 'dev/letters', owner: { login: 'dev' } } } },
+      { number: 8, title: 'Same repo', user: { login: 'ann' }, head: { ref: 'feat', sha: 'f2', repo: { full_name: 'acme/letters', owner: { login: 'acme' } } } },
+    ];
+    const pullRoutes = (head = 'p1') => ({
+      '/repos/acme/letters/pulls?state=open&sort=updated&direction=desc&per_page=100': () => json(pulls),
+      '/repos/acme/letters/pulls/7': () => json({ number: 7, head: { sha: head } }, { etag: '"pr7"' }),
+      [`/repos/acme/letters/git/trees/${head}?recursive=1`]: () => json({ sha: 't2', truncated: false, tree: [blobEntry('forms/PR.docx', SHA, DOCX.length)] }),
+      '/repos/acme/letters/branches?per_page=100': () => json([{ name: 'main' }, { name: 'release/2' }]),
+    });
+    const choose = (pick: (items: Array<{ label: string; choice?: unknown }>, quick: FakeQuickPick) => void) => {
+      stub.onQuickPick = (quick) => queueMicrotask(() => setTimeout(() => pick(quick.items as never, quick), 10));
+    };
+    const rootLabels = async (provider: TemplateLibraryView) => labels(provider, await provider.getChildren());
+
+    beforeEach(() => {
+      stub.onQuickPick = undefined;
+      stub.choosePick = undefined;
+      stub.errorChoice = undefined;
+    });
+
+    it('lists a pull request from a fork by its head commit and keeps the choice in the workspace state', async () => {
+      const fetch = fakeFetch({ ...repo('letters'), ...pullRoutes() });
+      const { provider, saved } = view(fetch);
+      await settle(provider);
+      choose((items, quick) => quick.accept(items.find((item) => item.label.includes('#7')) as never));
+      await stub.commands.get(COMMANDS.switchRef)?.();
+      await vi.waitFor(async () => expect(await rootLabels(provider)).toEqual(['PR.docx']));
+      expect(saved.get('hmctsTemplatePreview.libraryRefs')).toEqual({ 'acme/letters@:forms': { ref: 'pull/7', title: 'Fork change' } });
+      expect(calls(fetch, '/commits/fork')).toHaveLength(0);
+      expect(stub.treeView?.description).toBe('PR #7: Fork change (chosen here)');
+    });
+
+    it('previews the pull request version of a template', async () => {
+      const { provider, storage } = view(fakeFetch({ ...repo('letters'), ...pullRoutes() }));
+      await settle(provider);
+      choose((items, quick) => quick.accept(items.find((item) => item.label.includes('#7')) as never));
+      await stub.commands.get(COMMANDS.switchRef)?.();
+      await vi.waitFor(async () => expect(await rootLabels(provider)).toEqual(['PR.docx']));
+      const [template] = await provider.getChildren();
+      await stub.commands.get(COMMANDS.open)?.(template);
+      const file = join(storage, 'libraries', 'acme', 'letters');
+      expect(readFileSync(join(file, refFolder('pull/7'), 'forms', 'PR.docx'), 'utf8')).toBe('docx bytes');
+    });
+
+    it('follows new pushes to the pull request when refreshed', async () => {
+      let head = 'p1';
+      const fetch = fakeFetch({
+        ...repo('letters'),
+        ...pullRoutes(),
+        '/repos/acme/letters/pulls/7': () => json({ number: 7, head: { sha: head } }),
+        '/repos/acme/letters/git/trees/p2?recursive=1': () => json({ sha: 't3', truncated: false, tree: [blobEntry('forms/PR2.docx')] }),
+      });
+      const { provider } = view(fetch);
+      await settle(provider);
+      choose((items, quick) => quick.accept(items.find((item) => item.label.includes('#7')) as never));
+      await stub.commands.get(COMMANDS.switchRef)?.();
+      await vi.waitFor(async () => expect(await rootLabels(provider)).toEqual(['PR.docx']));
+      head = 'p2';
+      await stub.commands.get(COMMANDS.refresh)?.();
+      expect(await rootLabels(provider)).toEqual(['PR2.docx']);
+    });
+
+    it('returns to the configured ref when the default is chosen', async () => {
+      stub.settings = { templateLibraries: [{ repo: 'acme/letters', path: 'forms' }] };
+      const saved = new Map<string, unknown>([['hmctsTemplatePreview.libraryRefs', { 'acme/letters@:forms': { ref: 'pull/7' } }]]);
+      const { provider } = view(fakeFetch({ ...repo('letters'), ...pullRoutes() }), undefined, saved);
+      await settle(provider);
+      expect(await rootLabels(provider)).toEqual(['PR.docx']);
+      choose((items, quick) => quick.accept(items[0] as never));
+      await stub.commands.get(COMMANDS.switchRef)?.();
+      await vi.waitFor(async () => expect(await rootLabels(provider)).toEqual(['sub', 'A.docx']));
+      expect(saved.get('hmctsTemplatePreview.libraryRefs')).toEqual({});
+    });
+
+    it("doesn't switch to a branch that doesn't exist", async () => {
+      const fetch = fakeFetch({ ...repo('letters'), ...pullRoutes(), '/repos/acme/letters/commits/nope': () => new Response('{}', { status: 422 }) });
+      const { provider, saved } = view(fetch);
+      await settle(provider);
+      choose((_items, quick) => {
+        quick.type('nope');
+        quick.accept(quick.items[0] as never);
+      });
+      await stub.commands.get(COMMANDS.switchRef)?.();
+      await tick();
+      expect(stub.errors.join('\n')).toMatch(/`nope` isn't a branch, tag or commit of acme\/letters/);
+      expect(saved.size).toBe(0);
+      expect(await rootLabels(provider)).toEqual(['sub', 'A.docx']);
+    });
+
+    it('offers to go back when a chosen pull request later disappears', async () => {
+      const saved = new Map<string, unknown>([['hmctsTemplatePreview.libraryRefs', { 'acme/letters@:forms': { ref: 'pull/9' } }]]);
+      stub.errorChoice = 'Use default branch';
+      const { provider } = view(fakeFetch({ ...repo('letters') }), undefined, saved);
+      await settle(provider);
+      await vi.waitFor(() => expect(saved.get('hmctsTemplatePreview.libraryRefs')).toEqual({}));
+      expect(stub.errors.join('\n')).toMatch(/Pull request #9 doesn't exist in acme\/letters/);
+      await vi.waitFor(async () => expect(await rootLabels(provider)).toEqual(['sub', 'A.docx']));
+    });
+
+    it('asks which library first when there are several, and marks the overridden one', async () => {
+      stub.settings = { templateLibraries: [{ repo: 'acme/letters', label: 'Letters' }, { repo: 'acme/orders', label: 'Orders' }] };
+      const fetch = fakeFetch({
+        ...repo('letters'),
+        ...repo('orders'),
+        '/repos/acme/orders/branches?per_page=100': () => json([{ name: 'release' }]),
+        '/repos/acme/orders/pulls?state=open&sort=updated&direction=desc&per_page=100': () => json([]),
+        '/repos/acme/orders/commits/release': () => new Response('c9', { headers: { etag: '"c9"' } }),
+        '/repos/acme/orders/git/trees/c9?recursive=1': () => json({ sha: 't9', truncated: false, tree: [blobEntry('forms/R.docx')] }),
+      });
+      const { provider } = view(fetch);
+      await settle(provider);
+      stub.choosePick = (items) => (items.some((item) => item.label === 'Letters') ? items.find((item) => item.label === 'Orders') : items.find((item) => item.label.includes('release')));
+      choose((items, quick) => quick.accept(items.find((item) => item.label.includes('Branches')) as never));
+      await stub.commands.get(COMMANDS.switchRef)?.();
+      const root = await (async () => {
+        await vi.waitFor(async () => expect((provider.getTreeItem((await provider.getChildren())[1]!) as unknown as TreeItem).description).toBe('release · 1'));
+        return provider.getChildren();
+      })();
+      const [letters, orders] = root.map((node) => provider.getTreeItem(node) as unknown as TreeItem);
+      expect(letters?.description).toBe('default branch · 2');
+      expect(orders?.tooltip).toContain('Chosen in this workspace; configured: default branch');
+      expect(orders?.id).toBe('acme/orders@:|library');
     });
   });
 });

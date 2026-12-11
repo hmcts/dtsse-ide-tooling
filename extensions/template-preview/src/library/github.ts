@@ -1,6 +1,8 @@
+import { pullNumber } from './refs';
+
 export type FetchLike = (url: string, init: { headers: Record<string, string>; signal?: AbortSignal }) => Promise<Response>;
 
-export type GitHubErrorKind = 'unauthorized' | 'sso' | 'notFound' | 'rateLimited' | 'network' | 'http';
+export type GitHubErrorKind = 'unauthorized' | 'sso' | 'notFound' | 'refNotFound' | 'rateLimited' | 'network' | 'http';
 
 export class GitHubError extends Error {
   constructor(
@@ -32,6 +34,21 @@ export interface Tree {
 
 export type CommitCheck = { modified: false } | { modified: true; sha: string; etag: string | undefined };
 
+export interface PullSummary {
+  number: number;
+  title: string;
+  author: string;
+  headBranch: string;
+  /** The owner of the repository the branch is in, which differs from the base repository for a fork. */
+  headOwner: string;
+  fork: boolean;
+  draft: boolean;
+}
+
+export interface BranchSummary {
+  name: string;
+}
+
 export interface Template {
   path: string;
   sha: string;
@@ -47,6 +64,8 @@ export function isTemplate(file: string, prefix: string): boolean {
 
 const API_VERSION = '2022-11-28';
 const WALK_CONCURRENCY = 8;
+const PAGE_SIZE = 100;
+const MAX_PAGES = 3;
 
 export class GitHubClient {
   constructor(
@@ -55,13 +74,81 @@ export class GitHubClient {
     private readonly api = 'https://api.github.com',
   ) {}
 
-  /** Resolves `ref` (or the default branch) to a commit sha, or reports that it matches `etag`. */
+  /**
+   * Resolves `ref` (or the default branch) to a commit sha, or reports that it matches `etag`. A ref of
+   * the form `pull/<n>` is the head commit of that pull request, which a fork's pull request has even
+   * though its branch isn't in this repository.
+   */
   async commit(owner: string, repo: string, ref: string | undefined, etag?: string): Promise<CommitCheck> {
+    const number = pullNumber(ref);
+    if (number !== undefined) return this.pullHead(owner, repo, number, etag);
     const headers: Record<string, string> = { accept: 'application/vnd.github.sha' };
     if (etag) headers['if-none-match'] = etag;
-    const response = await this.request(`/repos/${owner}/${repo}/commits/${encodeURIComponent(ref ?? 'HEAD')}`, headers, `${owner}/${repo}`);
+    let response: Response;
+    try {
+      response = await this.request(`/repos/${owner}/${repo}/commits/${encodeURIComponent(ref ?? 'HEAD')}`, headers, `${owner}/${repo}`);
+    } catch (error) {
+      // GitHub answers 422 for a ref it can't resolve.
+      if (ref !== undefined && error instanceof GitHubError && (error.kind === 'notFound' || error.status === 422)) {
+        throw new GitHubError('refNotFound', `\`${ref}\` isn't a branch, tag or commit of ${owner}/${repo}, or the GitHub account you're signed in with can't see it.`, error.status);
+      }
+      throw error;
+    }
     if (response.status === 304) return { modified: false };
     return { modified: true, sha: (await response.text()).trim(), etag: response.headers.get('etag') ?? undefined };
+  }
+
+  private async pullHead(owner: string, repo: string, number: number, etag?: string): Promise<CommitCheck> {
+    const headers: Record<string, string> = { accept: 'application/vnd.github+json' };
+    if (etag) headers['if-none-match'] = etag;
+    let response: Response;
+    try {
+      response = await this.request(`/repos/${owner}/${repo}/pulls/${number}`, headers, `${owner}/${repo}`);
+    } catch (error) {
+      if (error instanceof GitHubError && error.kind === 'notFound') {
+        throw new GitHubError('refNotFound', `Pull request #${number} doesn't exist in ${owner}/${repo}, or the GitHub account you're signed in with can't see it.`, error.status);
+      }
+      throw error;
+    }
+    if (response.status === 304) return { modified: false };
+    const sha = ((await response.json()) as { head?: { sha?: unknown } }).head?.sha;
+    if (typeof sha !== 'string' || !sha) throw new GitHubError('http', `GitHub didn't give a head commit for pull request #${number} of ${owner}/${repo}.`);
+    return { modified: true, sha, etag: response.headers.get('etag') ?? undefined };
+  }
+
+  /** The open pull requests, most recently updated first. */
+  async pulls(owner: string, repo: string): Promise<PullSummary[]> {
+    const items = await this.pages<RawPull>(`/repos/${owner}/${repo}/pulls?state=open&sort=updated&direction=desc&per_page=${PAGE_SIZE}`, `${owner}/${repo}`);
+    return items.map((pr) => {
+      const headOwner = pr.head?.repo?.owner?.login ?? pr.head?.user?.login ?? '';
+      return {
+        number: pr.number,
+        title: pr.title,
+        author: pr.user?.login ?? 'unknown',
+        headBranch: pr.head?.ref ?? '',
+        headOwner,
+        fork: pr.head?.repo ? pr.head.repo.full_name.toLowerCase() !== `${owner}/${repo}`.toLowerCase() : true,
+        draft: pr.draft === true,
+      };
+    });
+  }
+
+  async branches(owner: string, repo: string): Promise<BranchSummary[]> {
+    const items = await this.pages<{ name: string }>(`/repos/${owner}/${repo}/branches?per_page=${PAGE_SIZE}`, `${owner}/${repo}`);
+    return items.map((branch) => ({ name: branch.name }));
+  }
+
+  /** Up to `MAX_PAGES` pages of a list, following the `next` link. */
+  private async pages<T>(route: string, repo: string): Promise<T[]> {
+    const out: T[] = [];
+    let next: string | undefined = route;
+    for (let page = 0; next && page < MAX_PAGES; page++) {
+      const response = await this.request(next, { accept: 'application/vnd.github+json' }, repo);
+      out.push(...((await response.json()) as T[]));
+      const link = /<([^>]+)>;\s*rel="next"/.exec(response.headers.get('link') ?? '')?.[1];
+      next = link && URL.canParse(link) ? new URL(link).pathname + new URL(link).search : undefined;
+    }
+    return out;
   }
 
   async tree(owner: string, repo: string, sha: string, recursive: boolean, signal?: AbortSignal): Promise<Tree> {
@@ -135,6 +222,14 @@ export class GitHubClient {
     if (response.ok || response.status === 304) return response;
     throw errorFor(response, repo);
   }
+}
+
+interface RawPull {
+  number: number;
+  title: string;
+  draft?: boolean;
+  user?: { login: string };
+  head?: { ref?: string; user?: { login: string }; repo?: { full_name: string; owner?: { login: string } } | null };
 }
 
 function toTemplates(entries: TreeEntry[], base: string, prefix: string): Template[] {
