@@ -73,7 +73,7 @@
               },
               "ref": {
                 "type": "string",
-                "markdownDescription": "Branch, tag or commit to list. Defaults to the repository's default branch."
+                "markdownDescription": "Branch, tag or commit to list. Defaults to the repository's default branch. The **Switch branch or pull request** command overrides it for the workspace without editing this setting."
               },
               "path": {
                 "type": "string",
@@ -119,6 +119,12 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "hmctsTemplatePreview.switchLibraryRef",
+        "title": "Switch branch or pull request...",
+        "category": "HMCTS Template Preview",
+        "icon": "$(git-branch)"
+      },
+      {
         "command": "hmctsTemplatePreview.signInToGitHub",
         "title": "Sign in to GitHub for templates",
         "category": "HMCTS Template Preview"
@@ -162,6 +168,18 @@
           "command": "hmctsTemplatePreview.refreshTemplates",
           "when": "view == hmctsTemplatePreview.templates",
           "group": "navigation@2"
+        },
+        {
+          "command": "hmctsTemplatePreview.switchLibraryRef",
+          "when": "view == hmctsTemplatePreview.templates",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "hmctsTemplatePreview.switchLibraryRef",
+          "when": "view == hmctsTemplatePreview.templates && viewItem == templateLibrary",
+          "group": "inline"
         }
       ]
     },
@@ -208,7 +226,7 @@
       {
         "view": "hmctsTemplatePreview.templates",
         "when": "hmctsTemplatePreview.templates.state == error",
-        "contents": "Couldn't load the template list.\n[Retry](command:hmctsTemplatePreview.refreshTemplates)\n[Sign in to GitHub](command:hmctsTemplatePreview.signInToGitHub)\n[Configure template libraries](command:hmctsTemplatePreview.configureTemplateLibraries)"
+        "contents": "Couldn't load the template list.\n[Retry](command:hmctsTemplatePreview.refreshTemplates)\n[Switch branch or pull request](command:hmctsTemplatePreview.switchLibraryRef)\n[Sign in to GitHub](command:hmctsTemplatePreview.signInToGitHub)\n[Configure template libraries](command:hmctsTemplatePreview.configureTemplateLibraries)"
       }
     ]
   },

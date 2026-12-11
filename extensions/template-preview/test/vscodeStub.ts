@@ -79,6 +79,11 @@ export class TreeItem {
   ) {}
 }
 
+export enum QuickPickItemKind {
+  Separator = -1,
+  Default = 0,
+}
+
 export enum ProgressLocation {
   Notification = 15,
 }
@@ -97,7 +102,14 @@ export const stub = {
   commands: new Map<string, (...args: unknown[]) => unknown>(),
   githubSession: undefined as string | undefined,
   signInSession: undefined as string | undefined,
-  treeView: undefined as { message?: string; visible: boolean } | undefined,
+  /** Runs when a quick pick is shown, standing in for the user. */
+  onQuickPick: undefined as ((pick: FakeQuickPick) => void) | undefined,
+  /** Answers `showQuickPick`, given the resolved items. */
+  choosePick: undefined as ((items: Array<{ label: string }>) => unknown) | undefined,
+  /** Answers `showInputBox`, given the options; the validator is available to the test through them. */
+  onInputBox: undefined as ((options: { validateInput?: (value: string) => string | undefined }) => string | undefined) | undefined,
+  errorChoice: undefined as string | undefined,
+  treeView: undefined as { message?: string; description?: string; visible: boolean } | undefined,
 };
 
 /** Clears what the stub has recorded. */
@@ -146,10 +158,13 @@ export const env = {
 };
 
 export const window = {
-  showErrorMessage: (message: string) => {
+  showErrorMessage: (message: string, ...buttons: string[]) => {
     stub.errors.push(message);
-    return Promise.resolve(undefined);
+    return Promise.resolve(buttons.find((button) => button === stub.errorChoice));
   },
+  createQuickPick: () => new FakeQuickPick(),
+  showInputBox: async (options: { validateInput?: (value: string) => string | undefined }) => stub.onInputBox?.(options),
+  showQuickPick: async (items: unknown, _options?: unknown) => stub.choosePick?.((await items) as Array<{ label: string }>),
   showInformationMessage: (message: string) => {
     stub.infos.push(message);
     return Promise.resolve(undefined);
@@ -203,6 +218,49 @@ export class FakeEnvCollection {
   clear(): void {
     this.entries.clear();
     this.description = undefined;
+  }
+}
+
+/** A quick pick a test drives by setting `value`, reading `items` and calling `accept`. */
+export class FakeQuickPick<T = Record<string, unknown>> {
+  title = '';
+  placeholder = '';
+  matchOnDescription = false;
+  busy = false;
+  private current: T[] = [];
+  selectedItems: T[] = [];
+  activeItems: T[] = [];
+  hides = 0;
+  value = '';
+  private accepted: Listener<void>[] = [];
+  private changed: Listener<string>[] = [];
+  private hidden: Listener<void>[] = [];
+  onDidAccept = (listener: Listener<void>) => (this.accepted.push(listener), disposable);
+  onDidChangeValue = (listener: Listener<string>) => (this.changed.push(listener), disposable);
+  onDidHide = (listener: Listener<void>) => (this.hidden.push(listener), disposable);
+  /** Replacing the items makes the first one active, as in VS Code. */
+  get items(): T[] {
+    return this.current;
+  }
+  set items(items: T[]) {
+    this.current = items;
+    this.activeItems = items.length > 0 ? [items[0]!] : [];
+  }
+  show(): void {
+    stub.onQuickPick?.(this as unknown as FakeQuickPick);
+  }
+  hide(): void {
+    this.hides++;
+    this.hidden.forEach((listener) => listener());
+  }
+  dispose(): void {}
+  type(value: string): void {
+    this.value = value;
+    this.changed.forEach((listener) => listener(value));
+  }
+  accept(item: T): void {
+    this.selectedItems = [item];
+    this.accepted.forEach((listener) => listener());
   }
 }
 

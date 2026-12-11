@@ -180,3 +180,67 @@ describe('GitHub client', () => {
     expect(isTemplate('ab/B.docx', 'a')).toBe(false);
   });
 });
+
+describe('GitHub client refs and pull requests', () => {
+  const forkPull = { number: 7, title: 'Fork change', state: 'open', head: { sha: 'forksha', ref: 'fix', repo: { full_name: 'dev/letters' } } };
+
+  it("resolves a fork's pull request to its head commit through the base repository", async () => {
+    const fetch = fakeFetch({ '/repos/acme/letters/pulls/7': () => json(forkPull, { etag: '"p1"' }) });
+    expect(await new GitHubClient(fetch, 'tok').commit('acme', 'letters', 'pull/7')).toEqual({ modified: true, sha: 'forksha', etag: '"p1"', title: 'Fork change' });
+    expect(fetch.calls.map((call) => new URL(call.url).pathname)).toEqual(['/repos/acme/letters/pulls/7']);
+  });
+
+  it('rechecks a pull request conditionally', async () => {
+    const fetch = fakeFetch({ '/repos/acme/letters/pulls/7': () => new Response(null, { status: 304 }) });
+    expect(await new GitHubClient(fetch, 'tok').commit('acme', 'letters', 'pull/7', '"p1"')).toEqual({ modified: false });
+    expect(fetch.calls[0]?.headers['if-none-match']).toBe('"p1"');
+  });
+
+  it('reports a missing pull request', async () => {
+    const error = await failure(new GitHubClient(fakeFetch({}), 'tok').commit('acme', 'letters', 'pull/99'));
+    expect(error.kind).toBe('refNotFound');
+    expect(error.message).toBe("Pull request #99 doesn't exist in acme/letters, or the repository isn't visible to the GitHub account you're signed in with.");
+  });
+
+  it('reports an unknown branch, which GitHub answers with 404 or 422', async () => {
+    for (const status of [404, 422]) {
+      const fetch = fakeFetch({ '/repos/acme/letters/commits/nope': () => new Response('{}', { status }) });
+      const error = await failure(new GitHubClient(fetch, 'tok').commit('acme', 'letters', 'nope'));
+      expect(error.kind).toBe('refNotFound');
+      expect(error.message).toContain("`nope` isn't a branch, tag or commit of acme/letters");
+      expect(error.message.includes('visible to the GitHub account')).toBe(status === 404);
+    }
+  });
+
+  it('lists open pull requests, marking those from forks', async () => {
+    const fetch = fakeFetch({
+      '/repos/acme/letters/pulls?state=open&sort=updated&direction=desc&per_page=100': () =>
+        json([
+          { number: 7, title: 'Fork', user: { login: 'dev' }, draft: true, head: { ref: 'fix', repo: { full_name: 'dev/letters', owner: { login: 'dev' } } } },
+          { number: 8, title: 'Local', user: { login: 'ann' }, head: { ref: 'feat', repo: { full_name: 'Acme/Letters', owner: { login: 'acme' } } } },
+          { number: 9, title: 'Deleted fork', user: { login: 'bob' }, head: { ref: 'gone', repo: null, user: { login: 'bob' } } },
+        ]),
+    });
+    const listing = await new GitHubClient(fetch, 'tok').pulls('acme', 'letters');
+    expect(listing.truncated).toBe(false);
+    expect(listing.items).toEqual([
+      { number: 7, title: 'Fork', author: 'dev', headBranch: 'fix', headOwner: 'dev', fork: true, draft: true },
+      { number: 8, title: 'Local', author: 'ann', headBranch: 'feat', headOwner: 'acme', fork: false, draft: false },
+      { number: 9, title: 'Deleted fork', author: 'bob', headBranch: 'gone', headOwner: 'bob', fork: true, draft: false },
+    ]);
+  });
+
+  it('follows the next link for branches, up to three pages', async () => {
+    const page = (name: string, next?: string) => () =>
+      json([{ name }], next ? { link: `<https://api.github.com/repos/acme/letters/branches?per_page=100&page=${next}>; rel="next"` } : {});
+    const fetch = fakeFetch({
+      '/repos/acme/letters/branches?per_page=100': page('a', '2'),
+      '/repos/acme/letters/branches?per_page=100&page=2': page('b', '3'),
+      '/repos/acme/letters/branches?per_page=100&page=3': page('c', '4'),
+      '/repos/acme/letters/branches?per_page=100&page=4': page('d'),
+    });
+    const { items, truncated } = await new GitHubClient(fetch, 'tok').branches('acme', 'letters');
+    expect(items.map((b) => b.name)).toEqual(['a', 'b', 'c']);
+    expect(truncated).toBe(true);
+  });
+});
