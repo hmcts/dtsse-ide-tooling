@@ -32,7 +32,8 @@ export interface Tree {
   truncated: boolean;
 }
 
-export type CommitCheck = { modified: false } | { modified: true; sha: string; etag: string | undefined };
+/** `title` is set when the ref is a pull request. */
+export type CommitCheck = { modified: false } | { modified: true; sha: string; etag: string | undefined; title?: string };
 
 export interface PullSummary {
   number: number;
@@ -119,9 +120,10 @@ export class GitHubClient {
       throw error;
     }
     if (response.status === 304) return { modified: false };
-    const sha = ((await response.json()) as { head?: { sha?: unknown } }).head?.sha;
+    const body = (await response.json()) as { title?: unknown; head?: { sha?: unknown } };
+    const sha = body.head?.sha;
     if (typeof sha !== 'string' || !sha) throw new GitHubError('http', `GitHub didn't give a head commit for pull request #${number} of ${owner}/${repo}.`);
-    return { modified: true, sha, etag: response.headers.get('etag') ?? undefined };
+    return { modified: true, sha, etag: response.headers.get('etag') ?? undefined, ...(typeof body.title === 'string' && body.title ? { title: body.title } : {}) };
   }
 
   /** The open pull requests, most recently updated first. */

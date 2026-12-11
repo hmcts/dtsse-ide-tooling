@@ -4,11 +4,11 @@ import { VIEW_TYPE } from '../previewProvider';
 import { SETTING_SECTION } from '../terminalCommand';
 import { ghToken, resolveToken, type Token } from './auth';
 import { BlobCache } from './blobCache';
-import { applyOverrides, baseIdOf, DEFAULT_LIBRARIES, LIBRARIES_SETTING, parseLibraries, type LibraryConfig, type RefOverride } from './config';
+import { applyOverrides, baseIdOf, DEFAULT_LIBRARIES, libraryId, LIBRARIES_SETTING, parseLibraries, type LibraryConfig, type RefOverride } from './config';
 import { baseName, FolderMap, formatSize, searchItems, type SearchItem } from './folderMap';
 import { GitHubClient, GitHubError, type FetchLike, type PullSummary, type Template } from './github';
 import { IndexStore, MIN_CHECK_INTERVAL_MS, type LibraryIndex } from './indexStore';
-import { branchItems, describeLibraryRef, parseRefInput, pullNumber, pullRef, refItems, RefOverrides, typedItem, withTypedItem, type RefItem } from './refs';
+import { branchItems, describeLibraryRef, describeRef, parseRefInput, pullNumber, pullRef, refItems, RefOverrides, type RefItem } from './refs';
 
 export const TEMPLATES_VIEW = 'hmctsTemplatePreview.templates';
 export const COMMANDS = {
@@ -491,16 +491,27 @@ export class TemplateLibraryView implements vscode.TreeDataProvider<Node>, vscod
    * Shows `override` for `library`, or its configured ref when undefined. A ref to switch to is looked up
    * first, so one that doesn't exist is reported and the current listing stays.
    */
-  private async chooseRef(library: LibraryConfig, override: RefOverride | undefined, check = false): Promise<void> {
+  private async chooseRef(library: LibraryConfig, chosen: RefOverride | undefined, check = false): Promise<void> {
+    let override = chosen;
+    if (override) {
+      const target = libraryId(library.owner, library.repo, override.ref, library.path);
+      const holder = this.libraries.find((other) => baseIdOf(other) !== baseIdOf(library) && [other.id, baseIdOf(other)].includes(target));
+      if (holder) {
+        void vscode.window.showErrorMessage(`HMCTS Template Preview: ${holder.label} already shows ${describeRef(override.ref, override.title)}.`);
+        return;
+      }
+    }
     if (override && check) {
+      const { ref } = override;
       try {
-        await this.withClient((client) => client.commit(library.owner, library.repo, override.ref));
+        const head = await this.withClient((client) => client.commit(library.owner, library.repo, ref));
+        if (head.modified && head.title) override = { ...override, title: head.title };
       } catch (error) {
         if (error instanceof SignInNeeded) {
           void this.offerSignIn('Sign in to GitHub to switch branch or pull request.');
           return;
         }
-        this.output.appendLine(`Couldn't switch ${library.label} to ${override.ref}: ${message(error)}`);
+        this.output.appendLine(`Couldn't switch ${library.label} to ${ref}: ${message(error)}`);
         await this.notify(error instanceof Error ? error : new Error(String(error)));
         return;
       }
@@ -512,17 +523,14 @@ export class TemplateLibraryView implements vscode.TreeDataProvider<Node>, vscod
   private async pickRef(library: LibraryConfig): Promise<{ override: RefOverride | undefined; check: boolean } | undefined> {
     const pick = vscode.window.createQuickPick<PickItem>();
     pick.title = `Branch or pull request of ${library.owner}/${library.repo}`;
-    pick.placeholder = 'Type a branch, tag, commit, #123 or a pull request URL, or pick one';
+    pick.placeholder = 'Filter the branch or pull request to use';
     pick.matchOnDescription = true;
-    (pick as { sortByLabel?: boolean }).sortByLabel = false;
     let pulls: PullSummary[] | undefined;
     let pullsTruncated = false;
     let pullsError: string | undefined;
     const fill = (keepActive = false): void => {
-      const typed = typedItem(pick.value, library);
-      const items = refItems(library, pulls, pullsError, pullsTruncated).map(toQuickPickItem);
       const kept = keepActive ? pick.activeItems[0] : undefined;
-      pick.items = withTypedItem(items, typed && toQuickPickItem(typed), pick.value, library);
+      pick.items = refItems(library, pulls, pullsError, pullsTruncated).map(toQuickPickItem);
       const same = kept && pick.items.find((item) => item.label === kept.label && item.choice?.type === kept.choice?.type);
       if (same && same !== pick.items[0]) pick.activeItems = [same];
     };
@@ -538,21 +546,20 @@ export class TemplateLibraryView implements vscode.TreeDataProvider<Node>, vscod
         pick.busy = false;
         fill(true);
       });
-    pick.onDidChangeValue(() => fill());
 
-    const selected = await new Promise<{ item: PickItem; text: string } | undefined>((resolve) => {
+    const selected = await new Promise<PickItem | undefined>((resolve) => {
       pick.onDidAccept(() => {
         const [item] = pick.selectedItems;
         if (!item?.choice) return;
-        resolve({ item, text: pick.value });
+        resolve(item);
         pick.hide();
       });
       pick.onDidHide(() => resolve(undefined));
       pick.show();
     });
     pick.dispose();
-    const choice = selected?.item.choice;
-    if (!selected || !choice) return undefined;
+    const choice = selected?.choice;
+    if (!choice) return undefined;
 
     switch (choice.type) {
       case 'default':
@@ -561,23 +568,32 @@ export class TemplateLibraryView implements vscode.TreeDataProvider<Node>, vscod
         return { override: { ref: pullRef(choice.number), title: choice.title }, check: true };
       case 'ref':
         return { override: { ref: choice.ref }, check: true };
-      case 'typed': {
-        const parsed = parseRefInput(selected.text, library);
+      case 'input': {
+        const text = await vscode.window.showInputBox({
+          title: `Branch or pull request of ${library.owner}/${library.repo}`,
+          prompt: 'A branch, tag, commit, #pull-request number or pull request URL',
+          validateInput: (value) => {
+            const result = parseRefInput(value, library);
+            return result.ok ? undefined : result.message;
+          },
+        });
+        if (text === undefined) return undefined;
+        const parsed = parseRefInput(text, library);
         if (!parsed.ok) return undefined;
         const title = parsed.pull === undefined ? undefined : pulls?.find((pr) => pr.number === parsed.pull)?.title;
         return { override: { ref: parsed.ref, ...(title ? { title } : {}) }, check: true };
       }
       case 'branches': {
-        const branch = await vscode.window.showQuickPick(
-          this.withClient((client) => client.branches(library.owner, library.repo)).then(
-            ({ items, truncated }) => branchItems(library, items, truncated).map(toQuickPickItem),
-            (error) => {
-              void vscode.window.showErrorMessage(`HMCTS Template Preview: Couldn't list branches: ${error instanceof SignInNeeded ? 'sign in to GitHub first' : message(error)}`);
-              return [];
-            },
-          ),
-          { placeHolder: 'Choose a branch', matchOnDescription: true },
-        );
+        let branch: PickItem | undefined;
+        try {
+          branch = await vscode.window.showQuickPick<PickItem>(
+            this.withClient((client) => client.branches(library.owner, library.repo)).then(({ items, truncated }) => branchItems(library, items, truncated).map(toQuickPickItem)),
+            { placeHolder: 'Choose a branch', matchOnDescription: true },
+          );
+        } catch (error) {
+          void vscode.window.showErrorMessage(`HMCTS Template Preview: Couldn't list branches: ${error instanceof SignInNeeded ? 'sign in to GitHub first' : message(error)}`);
+          return undefined;
+        }
         return branch?.choice?.type === 'ref' ? { override: { ref: branch.choice.ref }, check: true } : undefined;
       }
     }

@@ -294,7 +294,8 @@ describe('Templates view', () => {
     ];
     const pullRoutes = (head = 'p1') => ({
       '/repos/acme/letters/pulls?state=open&sort=updated&direction=desc&per_page=100': () => json(pulls),
-      '/repos/acme/letters/pulls/7': () => json({ number: 7, head: { sha: head } }, { etag: '"pr7"' }),
+      '/repos/acme/letters/pulls/7': () => json({ number: 7, title: 'Fork change', head: { sha: head } }, { etag: '"pr7"' }),
+      '/repos/acme/letters/pulls/9': () => json({ number: 9, title: 'Typed PR', head: { sha: head } }),
       [`/repos/acme/letters/git/trees/${head}?recursive=1`]: () => json({ sha: 't2', truncated: false, tree: [blobEntry('forms/PR.docx', SHA, DOCX.length)] }),
       '/repos/acme/letters/branches?per_page=100': () => json([{ name: 'main' }, { name: 'release/2' }]),
     });
@@ -307,7 +308,10 @@ describe('Templates view', () => {
       stub.onQuickPick = undefined;
       stub.choosePick = undefined;
       stub.errorChoice = undefined;
+      stub.onInputBox = undefined;
     });
+
+    const enterItem = (items: Array<{ label: string }>) => items.find((item) => item.label.startsWith('Enter a branch')) as never;
 
     it('lists a pull request from a fork by its head commit and keeps the choice in the workspace state', async () => {
       const fetch = fakeFetch({ ...repo('letters'), ...pullRoutes() });
@@ -367,10 +371,8 @@ describe('Templates view', () => {
       const fetch = fakeFetch({ ...repo('letters'), ...pullRoutes(), '/repos/acme/letters/commits/nope': () => new Response('{}', { status: 422 }) });
       const { provider, saved } = view(fetch);
       await settle(provider);
-      choose((_items, quick) => {
-        quick.type('nope');
-        quick.accept(quick.items.at(-1) as never);
-      });
+      choose((items, quick) => quick.accept(enterItem(items)));
+      stub.onInputBox = () => 'nope';
       await stub.commands.get(COMMANDS.switchRef)?.();
       await tick();
       expect(stub.errors.join('\n')).toMatch(/`nope` isn't a branch, tag or commit of acme\/letters/);
@@ -378,23 +380,61 @@ describe('Templates view', () => {
       expect(await rootLabels(provider)).toEqual(['sub', 'A.docx']);
     });
 
-    it('keeps a matching pull request first, and puts a typed ref first only when it is a #number', async () => {
-      const { provider } = view(fakeFetch({ ...repo('letters'), ...pullRoutes() }));
+    it('takes a pull request entered in the input box with its title from GitHub', async () => {
+      const { provider, saved } = view(fakeFetch({ ...repo('letters'), ...pullRoutes() }));
       await settle(provider);
-      const seen: string[][] = [];
-      choose((_items, quick) => {
-        for (const text of ['Fork', '#7', 'a b']) {
-          quick.type(text);
-          seen.push(quick.items.map((item) => (item as { label: string }).label));
-        }
-        quick.accept(quick.items.find((item) => (item as { choice?: { type: string } }).choice?.type === 'default') as never);
-      });
+      choose((items, quick) => quick.accept(enterItem(items)));
+      const validated: Array<string | undefined> = [];
+      stub.onInputBox = ({ validateInput }) => {
+        validated.push(validateInput?.('a b'), validateInput?.('https://github.com/other/repo/pull/1'), validateInput?.('#9'));
+        return 'https://github.com/acme/letters/pull/9';
+      };
       await stub.commands.get(COMMANDS.switchRef)?.();
-      expect(seen[0]?.at(-1)).toBe('$(arrow-right) Use Fork');
-      expect(seen[0]?.[0]).toBe('Default branch');
-      expect(seen[1]?.[0]).toBe('$(arrow-right) Use pull request #7');
-      expect(seen[2]?.at(-1)).toMatch(/isn't a valid/);
-      expect(seen[2]?.[0]).toBe('Default branch');
+      await vi.waitFor(() => expect(saved.get('hmctsTemplatePreview.libraryRefs')).toEqual({ 'acme/letters@:forms': { ref: 'pull/9', title: 'Typed PR' } }));
+      expect(validated[0]).toMatch(/isn't a valid/);
+      expect(validated[1]).toMatch(/not acme\/letters/);
+      expect(validated[2]).toBeUndefined();
+    });
+
+    it('changes nothing when the input box is cancelled', async () => {
+      const { provider, saved } = view(fakeFetch({ ...repo('letters'), ...pullRoutes() }));
+      await settle(provider);
+      choose((items, quick) => quick.accept(enterItem(items)));
+      stub.onInputBox = () => undefined;
+      await stub.commands.get(COMMANDS.switchRef)?.();
+      await tick();
+      expect(saved.size).toBe(0);
+    });
+
+    it("reports branches that can't be listed instead of opening an empty list", async () => {
+      const { provider, saved } = view(fakeFetch({ ...repo('letters'), ...pullRoutes(), '/repos/acme/letters/branches?per_page=100': () => new Response('{}', { status: 500 }) }));
+      await settle(provider);
+      let shown = false;
+      stub.choosePick = () => ((shown = true), undefined);
+      choose((items, quick) => quick.accept(items.find((item) => item.label === 'Branches...') as never));
+      await stub.commands.get(COMMANDS.switchRef)?.();
+      await tick();
+      expect(stub.errors.join('\n')).toMatch(/Couldn't list branches/);
+      expect(saved.size).toBe(0);
+      expect(shown).toBe(false);
+    });
+
+    it('refuses a ref another library already shows', async () => {
+      stub.settings = { templateLibraries: [{ repo: 'acme/letters', path: 'forms', ref: 'release', label: 'A' }, { repo: 'acme/letters', path: 'forms', label: 'B' }] };
+      const fetch = fakeFetch({
+        ...repo('letters'),
+        ...pullRoutes(),
+        '/repos/acme/letters/commits/release': () => new Response('c1', { headers: { etag: '"c1"' } }),
+      });
+      const { provider, saved } = view(fetch);
+      await settle(provider);
+      stub.choosePick = (items) => items.find((item) => item.label === 'B');
+      choose((items, quick) => quick.accept(enterItem(items)));
+      stub.onInputBox = () => 'release';
+      await stub.commands.get(COMMANDS.switchRef)?.();
+      await tick();
+      expect(stub.errors.join('\n')).toMatch(/A already shows release/);
+      expect(saved.size).toBe(0);
     });
 
     it("keeps the picker open on an item that isn't a choice", async () => {
@@ -402,8 +442,7 @@ describe('Templates view', () => {
       await settle(provider);
       let hides = -1;
       choose((_items, quick) => {
-        quick.type('a b');
-        quick.accept(quick.items.at(-1) as never);
+        quick.accept(quick.items.find((item) => !(item as { choice?: unknown }).choice) as never);
         hides = quick.hides;
         quick.accept(quick.items.find((item) => (item as { choice?: { type: string } }).choice?.type === 'default') as never);
       });

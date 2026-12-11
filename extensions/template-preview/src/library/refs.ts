@@ -86,18 +86,20 @@ export type RefChoice =
   | { type: 'pull'; number: number; title: string }
   | { type: 'ref'; ref: string }
   | { type: 'branches' }
-  | { type: 'typed' };
+  | { type: 'input' };
 
 export interface RefItem {
   label: string;
   description?: string;
   detail?: string;
   kind?: -1;
-  alwaysShow?: boolean;
   choice?: RefChoice;
 }
 
 const SEPARATOR = -1;
+
+export const ENTER_REF_LABEL = 'Enter a branch, tag, commit or pull request...';
+const ENTER_HINT = `use '${ENTER_REF_LABEL}' for others`;
 
 const truncatedItem = (count: number, what: string, hint: string): RefItem => ({ label: `Showing the first ${count} ${what} — ${hint}` });
 
@@ -112,6 +114,7 @@ export function refItems(library: LibraryConfig, pulls: readonly PullSummary[] |
       choice: { type: 'default' },
     },
     { label: 'Branches...', description: 'Pick from the repository\'s branches', choice: { type: 'branches' } },
+    { label: ENTER_REF_LABEL, choice: { type: 'input' } },
   ];
   items.push({ label: 'Open pull requests', kind: SEPARATOR });
   if (pullsError) items.push({ label: `Couldn't list pull requests: ${pullsError}` });
@@ -125,7 +128,7 @@ export function refItems(library: LibraryConfig, pulls: readonly PullSummary[] |
       choice: { type: 'pull', number: pr.number, title: pr.title },
     });
   }
-  if (pullsTruncated && pulls) items.push(truncatedItem(pulls.length, 'pull requests', 'type #number to use another'));
+  if (pullsTruncated && pulls) items.push(truncatedItem(pulls.length, 'pull requests', ENTER_HINT));
   return items;
 }
 
@@ -135,29 +138,6 @@ export function branchItems(library: Pick<LibraryConfig, 'ref'>, branches: reado
     description: library.ref === branch.name ? 'current' : undefined,
     choice: { type: 'ref', ref: branch.name },
   }));
-  if (truncated) items.push(truncatedItem(branches.length, 'branches', 'go back and type a name to use another'));
+  if (truncated) items.push(truncatedItem(branches.length, 'branches', ENTER_HINT));
   return items;
-}
-
-/**
- * Adds the item for what was typed. A `#123` or pull request URL goes first;
- * a plain name, or text that isn't a valid ref, goes last so Enter picks the first matching branch or pull request rather than the typed text.
- */
-export function withTypedItem<T>(items: T[], typed: T | undefined, text: string, library: Pick<LibraryConfig, 'owner' | 'repo'>): T[] {
-  if (!typed) return items;
-  const parsed = parseRefInput(text, library);
-  return parsed.ok && parsed.pull !== undefined ? [typed, ...items] : [...items, typed];
-}
-
-/** The item offered for what has been typed, or undefined when the text is empty. */
-export function typedItem(text: string, library: Pick<LibraryConfig, 'owner' | 'repo'>): RefItem | undefined {
-  if (!text.trim()) return undefined;
-  const parsed = parseRefInput(text, library);
-  if (!parsed.ok) return { label: '$(error) ' + parsed.message, alwaysShow: true };
-  return {
-    label: `$(arrow-right) Use ${parsed.pull === undefined ? text.trim() : `pull request #${parsed.pull}`}`,
-    description: parsed.pull === undefined ? 'branch, tag or commit' : undefined,
-    alwaysShow: true,
-    choice: { type: 'typed' },
-  };
 }

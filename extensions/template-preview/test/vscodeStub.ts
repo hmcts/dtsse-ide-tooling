@@ -106,6 +106,8 @@ export const stub = {
   onQuickPick: undefined as ((pick: FakeQuickPick) => void) | undefined,
   /** Answers `showQuickPick`, given the resolved items. */
   choosePick: undefined as ((items: Array<{ label: string }>) => unknown) | undefined,
+  /** Answers `showInputBox`, given the options; the validator is available to the test through them. */
+  onInputBox: undefined as ((options: { validateInput?: (value: string) => string | undefined }) => string | undefined) | undefined,
   errorChoice: undefined as string | undefined,
   treeView: undefined as { message?: string; description?: string; visible: boolean } | undefined,
 };
@@ -161,6 +163,7 @@ export const window = {
     return Promise.resolve(buttons.find((button) => button === stub.errorChoice));
   },
   createQuickPick: () => new FakeQuickPick(),
+  showInputBox: async (options: { validateInput?: (value: string) => string | undefined }) => stub.onInputBox?.(options),
   showQuickPick: async (items: unknown, _options?: unknown) => stub.choosePick?.((await items) as Array<{ label: string }>),
   showInformationMessage: (message: string) => {
     stub.infos.push(message);

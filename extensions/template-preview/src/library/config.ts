@@ -54,9 +54,11 @@ export const baseIdOf = (library: LibraryConfig): string => library.baseId ?? li
 
 /**
  * Layers chosen refs over the configured libraries. An override that would make a library identical to
- * an earlier one is ignored, so every id stays unique; a library is only dropped if its configured id repeats.
+ * another library's configured ref, or to an earlier library, is ignored, so every id stays unique and
+ * no library is hidden by another's choice.
  */
 export function applyOverrides(libraries: readonly LibraryConfig[], overrides: Readonly<Record<string, RefOverride>>): LibraryConfig[] {
+  const configuredIds = new Set(libraries.map((library) => library.id));
   const seen = new Set<string>();
   const out: LibraryConfig[] = [];
   for (const library of libraries) {
@@ -65,7 +67,7 @@ export function applyOverrides(libraries: readonly LibraryConfig[], overrides: R
       override && override.ref !== library.ref
         ? { ...library, id: libraryId(library.owner, library.repo, override.ref, library.path), ref: override.ref, baseId: library.id, configuredRef: library.ref, override }
         : library;
-    if (seen.has(effective.id)) effective = library;
+    if (effective !== library && (configuredIds.has(effective.id) || seen.has(effective.id))) effective = library;
     if (seen.has(effective.id)) continue;
     seen.add(effective.id);
     out.push(effective);

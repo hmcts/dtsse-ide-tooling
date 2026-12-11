@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyOverrides, parseLibraries } from '../src/library/config';
-import { branchItems, describeRef, parseRefInput, pullNumber, RefOverrides, refItems, typedItem, withTypedItem } from '../src/library/refs';
+import { branchItems, describeRef, parseRefInput, pullNumber, RefOverrides, refItems } from '../src/library/refs';
 import type { PullSummary } from '../src/library/github';
 
 const lib = { owner: 'hmcts', repo: 'rdo-docmosis' };
@@ -66,9 +66,17 @@ describe('overrides layered over the configured libraries', () => {
     expect(applyOverrides(libraries, { 'acme/letters@release:forms': { ref: 'release' } })).toEqual(libraries);
   });
 
-  it('drops an override that would duplicate another library', () => {
+  it("ignores an override equal to another library's configured ref, whichever comes first", () => {
     const twin = parseLibraries([{ repo: 'acme/a' }, { repo: 'acme/a', ref: 'x' }]).libraries;
-    expect(applyOverrides(twin, { 'acme/a@:': { ref: 'x' } }).map((l) => l.id)).toEqual(['acme/a@x:']);
+    expect(applyOverrides(twin, { 'acme/a@:': { ref: 'x' } }).map((l) => l.id)).toEqual(['acme/a@:', 'acme/a@x:']);
+    const reversed = parseLibraries([{ repo: 'acme/a', ref: 'x' }, { repo: 'acme/a' }]).libraries;
+    expect(applyOverrides(reversed, { 'acme/a@:': { ref: 'x' } }).map((l) => l.id)).toEqual(['acme/a@x:', 'acme/a@:']);
+  });
+
+  it('applies the first of two overrides that choose the same ref', () => {
+    const three = parseLibraries([{ repo: 'acme/a', ref: 'p' }, { repo: 'acme/a', ref: 'q' }]).libraries;
+    const result = applyOverrides(three, { 'acme/a@p:': { ref: 'z' }, 'acme/a@q:': { ref: 'z' } });
+    expect(result.map((l) => l.id)).toEqual(['acme/a@z:', 'acme/a@q:']);
   });
 });
 
@@ -104,11 +112,12 @@ describe('quick pick items', () => {
 
   it('offers the default branch, branches and the open pull requests', () => {
     const items = refItems(library!, pulls);
-    expect(items.map((item) => item.label)).toEqual(['Default branch', 'Branches...', 'Open pull requests', '$(git-pull-request) #7 Fork change', '$(git-pull-request) #8 Same repo']);
+    expect(items.map((item) => item.label)).toEqual(['Default branch', 'Branches...', 'Enter a branch, tag, commit or pull request...', 'Open pull requests', '$(git-pull-request) #7 Fork change', '$(git-pull-request) #8 Same repo']);
     expect(items[0]).toMatchObject({ description: 'current', choice: { type: 'default' } });
-    expect(items[2]?.kind).toBe(-1);
-    expect(items[3]).toMatchObject({ description: 'dev · dev:fix', choice: { type: 'pull', number: 7, title: 'Fork change' } });
-    expect(items[4]?.description).toBe('ann · feat · draft');
+    expect(items[2]).toMatchObject({ choice: { type: 'input' } });
+    expect(items[3]?.kind).toBe(-1);
+    expect(items[4]).toMatchObject({ description: 'dev · dev:fix', choice: { type: 'pull', number: 7, title: 'Fork change' } });
+    expect(items[5]?.description).toBe('ann · feat · draft');
   });
 
   it('marks the current pull request and shows the configured ref when overridden', () => {
@@ -117,7 +126,7 @@ describe('quick pick items', () => {
     const items = refItems(overridden!, pulls);
     expect(items[0]).toMatchObject({ label: 'Configured: release', detail: 'Clears the branch or pull request chosen here' });
     expect(items[0]?.description).toBeUndefined();
-    expect(items[4]?.detail).toBe('current');
+    expect(items[5]?.detail).toBe('current');
   });
 
   it('says why pull requests are missing', () => {
@@ -126,26 +135,12 @@ describe('quick pick items', () => {
     expect(refItems(library!, undefined, 'rate limited').at(-1)?.label).toBe("Couldn't list pull requests: rate limited");
   });
 
-  it('lists branches and offers what was typed', () => {
+  it('lists branches', () => {
     expect(branchItems(library!, [{ name: 'main' }])).toEqual([{ label: '$(git-branch) main', description: undefined, choice: { type: 'ref', ref: 'main' } }]);
-    expect(typedItem('', lib)).toBeUndefined();
-    expect(typedItem('#12', lib)).toMatchObject({ label: '$(arrow-right) Use pull request #12', alwaysShow: true, choice: { type: 'typed' } });
-    expect(typedItem('release', lib)).toMatchObject({ label: '$(arrow-right) Use release', choice: { type: 'typed' } });
-    expect(typedItem('a b', lib)).toMatchObject({ label: expect.stringContaining('isn\'t a valid') });
-    expect(typedItem('a b', lib)?.choice).toBeUndefined();
-  });
-
-  it('puts a plain typed name after the matches, and a #number or error before them', () => {
-    const items = ['match'];
-    expect(withTypedItem(items, 'typed', 'hearing', lib)).toEqual(['match', 'typed']);
-    expect(withTypedItem(items, 'typed', '#12', lib)).toEqual(['typed', 'match']);
-    expect(withTypedItem(items, 'typed', 'https://github.com/hmcts/rdo-docmosis/pull/4', lib)).toEqual(['typed', 'match']);
-    expect(withTypedItem(items, 'typed', 'a b', lib)).toEqual(['match', 'typed']);
-    expect(withTypedItem(items, undefined, '', lib)).toEqual(['match']);
   });
 
   it('says when a list was cut short', () => {
-    expect(branchItems(library!, [{ name: 'main' }], true).at(-1)?.label).toBe('Showing the first 1 branches — go back and type a name to use another');
+    expect(branchItems(library!, [{ name: 'main' }], true).at(-1)?.label).toBe("Showing the first 1 branches — use 'Enter a branch, tag, commit or pull request...' for others");
     expect(branchItems(library!, [{ name: 'main' }]).some((item) => !item.choice)).toBe(false);
     expect(refItems(library!, pulls, undefined, true).at(-1)?.label).toMatch(/^Showing the first 2 pull requests/);
     expect(refItems(library!, pulls).at(-1)?.choice).toBeDefined();

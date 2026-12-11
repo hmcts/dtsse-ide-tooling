@@ -182,11 +182,11 @@ describe('GitHub client', () => {
 });
 
 describe('GitHub client refs and pull requests', () => {
-  const forkPull = { number: 7, state: 'open', head: { sha: 'forksha', ref: 'fix', repo: { full_name: 'dev/letters' } } };
+  const forkPull = { number: 7, title: 'Fork change', state: 'open', head: { sha: 'forksha', ref: 'fix', repo: { full_name: 'dev/letters' } } };
 
   it("resolves a fork's pull request to its head commit through the base repository", async () => {
     const fetch = fakeFetch({ '/repos/acme/letters/pulls/7': () => json(forkPull, { etag: '"p1"' }) });
-    expect(await new GitHubClient(fetch, 'tok').commit('acme', 'letters', 'pull/7')).toEqual({ modified: true, sha: 'forksha', etag: '"p1"' });
+    expect(await new GitHubClient(fetch, 'tok').commit('acme', 'letters', 'pull/7')).toEqual({ modified: true, sha: 'forksha', etag: '"p1"', title: 'Fork change' });
     expect(fetch.calls.map((call) => new URL(call.url).pathname)).toEqual(['/repos/acme/letters/pulls/7']);
   });
 
