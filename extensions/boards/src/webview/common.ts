@@ -95,9 +95,17 @@ export function transitionDialog(
       ),
       el('div', { class: 'actions' }, el('button', { type: 'button', class: 'primary' }, 'Close')),
     );
-    body.querySelector('button')?.addEventListener('click', cancel);
+    const closeButton = body.querySelector('button');
+    closeButton?.addEventListener('click', cancel);
+    overlay.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        cancel();
+      }
+    });
     overlay.append(body);
     document.body.append(overlay);
+    closeButton?.focus();
     return close;
   }
 

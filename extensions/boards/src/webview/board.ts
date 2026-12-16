@@ -43,6 +43,7 @@ let selection: ReadonlySet<string> = new Set();
 let anchor: string | undefined;
 const batch = new MoveBatch();
 const queue = new MoveQueue();
+const removedWhilePending = new Set<string>();
 let openForm: { key: string; close: () => void } | undefined;
 let deferred = false;
 let loading: string | undefined = 'Loading the board';
@@ -417,6 +418,10 @@ function settle(key: string, ok: boolean, issue: Issue | undefined, message: str
   } else {
     moves.rollback(key);
   }
+  if (removedWhilePending.has(key) && !moves.isPending(key)) {
+    removedWhilePending.delete(key);
+    issues.delete(key);
+  }
   const refusal = ok ? undefined : message;
   const report = batch.has(key) ? batch.settle(key, refusal) : refusal;
   if (report) showToast('error', report);
@@ -450,6 +455,7 @@ function onInit(next: BoardView): void {
     columns: next.columns,
   };
   issues.clear();
+  removedWhilePending.clear();
   for (const issue of next.issues) issues.set(issue.key, issue);
   moves.confirmAll();
   dropVanished();
@@ -459,8 +465,14 @@ function onInit(next: BoardView): void {
 
 function onIssues(changed: Issue[], removed: string[]): void {
   moves.confirm([...changed.map((issue) => issue.key), ...removed]);
-  for (const issue of changed) issues.set(issue.key, issue);
-  for (const key of removed) if (!moves.isPending(key)) issues.delete(key);
+  for (const issue of changed) {
+    issues.set(issue.key, issue);
+    removedWhilePending.delete(issue.key);
+  }
+  for (const key of removed) {
+    if (moves.isPending(key)) removedWhilePending.add(key);
+    else issues.delete(key);
+  }
   render();
 }
 
