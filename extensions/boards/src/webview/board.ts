@@ -1,6 +1,24 @@
-import { buildLanes, columnCounts, daysLeft, filterIssues, OptimisticMoves, wipState } from '../core/board';
+import {
+  applyDropdownFilters,
+  buildFilterOptions,
+  buildLanes,
+  columnCounts,
+  type DropdownFilters,
+  daysLeft,
+  filterIssues,
+  OptimisticMoves,
+  wipState,
+} from '../core/board';
 import { cardContextJson } from '../core/cardContext';
 import type { BoardToHost, BoardView, HostToBoard, TransitionRequest } from '../core/messages';
+import {
+  dragKeys,
+  MoveBatch,
+  planMultiDrop,
+  pruneSelection,
+  rangeSelection,
+  toggleSelection,
+} from '../core/selection';
 import type { BoardConfig, Issue, Swimlane } from '../core/types';
 import { avatar, errorView, getApi, priorityBadge, showToast, transitionDialog, typeIcon } from './common';
 import { el, mount } from './dom';
@@ -16,8 +34,15 @@ const moves = new OptimisticMoves();
 const syncing = new Set<string>();
 const collapsed = new Set<string>();
 let text = '';
+const dropdowns: DropdownFilters = {};
 let swimlane: Swimlane = 'none';
 let dragKey: string | undefined;
+let dragged: string[] = [];
+let selection: ReadonlySet<string> = new Set();
+let anchor: string | undefined;
+const batch = new MoveBatch();
+const formQueue: TransitionRequest[] = [];
+let formOpen = false;
 let deferred = false;
 let loading: string | undefined = 'Loading the board';
 let failure: string | undefined;
@@ -51,7 +76,11 @@ function render(): void {
 }
 
 function page(current: BoardView, board: BoardConfig): HTMLElement {
-  const visible = filterIssues([...issues.values()], text);
+  const visible = applyDropdownFilters(filterIssues([...issues.values()], text), dropdowns);
+  selection = pruneSelection(
+    selection,
+    visible.map((issue) => issue.key),
+  );
   const counts = columnCounts(board, visible, columnFor);
   const lanes = buildLanes(board, visible, swimlane, columnFor);
   const template = `repeat(${board.columns.length}, minmax(220px, 1fr))`;
@@ -79,6 +108,9 @@ function page(current: BoardView, board: BoardConfig): HTMLElement {
   headers.style.zIndex = '2';
 
   const body = el('div', { class: 'board-scroll' }, headers);
+  body.addEventListener('click', (event) => {
+    if (event.target instanceof Element && !event.target.closest('.card')) select(new Set());
+  });
   for (const lane of lanes) {
     const isCollapsed = collapsed.has(lane.id);
     if (swimlane !== 'none') {
@@ -163,7 +195,7 @@ function header(current: BoardView): HTMLElement {
     swimlane = lane.value as Swimlane;
     render();
   });
-  const filterRow = el('div', { class: 'row' }, filterInput);
+  const filterRow = el('div', { class: 'row' }, filterInput, ...dropdownSelects());
   for (const filter of current.quickFilters) {
     const on = current.activeFilters.includes(filter.id);
     const chip = el(
@@ -189,6 +221,29 @@ function header(current: BoardView): HTMLElement {
   return el('div', { class: 'board-head' }, el('h1', {}, current.board.name), sprintRow, filterRow);
 }
 
+function dropdownSelects(): HTMLSelectElement[] {
+  const options = buildFilterOptions([...issues.values()], dropdowns);
+  return (
+    [
+      ['epic', 'Epic'],
+      ['type', 'Type'],
+      ['assignee', 'Assignee'],
+    ] as const
+  ).map(([key, name]) => {
+    const select = el('select', { 'aria-label': name });
+    select.append(el('option', { value: '', selected: dropdowns[key] === undefined }, `${name}: all`));
+    for (const option of options[key])
+      select.append(
+        el('option', { value: option.value, selected: dropdowns[key] === option.value }, option.label),
+      );
+    select.addEventListener('change', () => {
+      dropdowns[key] = select.value === '' ? undefined : select.value;
+      render();
+    });
+    return select;
+  });
+}
+
 function cellElement(cell: Issue[], index: number, board: BoardConfig): HTMLElement {
   const column = board.columns[index];
   const over = column ? wipState(cell.length, column) === 'over' : false;
@@ -206,7 +261,9 @@ function cellElement(cell: Issue[], index: number, board: BoardConfig): HTMLElem
     node.classList.remove('over');
     const key = dragKey;
     dragKey = undefined;
-    if (key) drop(key, index);
+    const keys = dragged;
+    dragged = [];
+    if (key) dropMany(keys.length > 0 ? keys : [key], index);
     if (deferred) render();
   });
   for (const issue of cell) node.append(card(issue));
@@ -216,7 +273,7 @@ function cellElement(cell: Issue[], index: number, board: BoardConfig): HTMLElem
 function card(issue: Issue): HTMLElement {
   const busy = syncing.has(issue.key);
   const node = el('div', {
-    class: `card${busy ? ' syncing' : ''}`,
+    class: `card${busy ? ' syncing' : ''}${selection.has(issue.key) ? ' selected' : ''}`,
     draggable: String(!busy),
     'data-vscode-context': cardContextJson({
       issueKey: issue.key,
@@ -243,22 +300,77 @@ function card(issue: Issue): HTMLElement {
         : avatar(issue.assignee),
     ),
   );
+  node.addEventListener('click', (event) => {
+    if (event.shiftKey) {
+      const order = [...(node.parentElement?.querySelectorAll<HTMLElement>('.card') ?? [])].map(
+        (card) => card.dataset.key ?? '',
+      );
+      select(rangeSelection(order, anchor, issue.key));
+      return;
+    }
+    anchor = issue.key;
+    select(event.ctrlKey || event.metaKey ? toggleSelection(selection, issue.key) : new Set([issue.key]));
+  });
   node.addEventListener('dragstart', (event) => {
+    if (!selection.has(issue.key)) {
+      anchor = issue.key;
+      select(new Set([issue.key]));
+    }
     dragKey = issue.key;
-    event.dataTransfer?.setData('text/plain', issue.key);
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-    node.classList.add('dragging');
+    dragged = dragKeys(selection, issue.key);
+    event.dataTransfer?.setData('text/plain', dragged.join(' '));
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      if (dragged.length > 1) dragImage(event.dataTransfer, dragged.length);
+    }
+    for (const key of dragged) cardNode(key)?.classList.add('dragging');
   });
   node.addEventListener('dragend', () => {
     dragKey = undefined;
-    node.classList.remove('dragging');
+    dragged = [];
+    for (const dragging of document.querySelectorAll('.card.dragging')) dragging.classList.remove('dragging');
     if (deferred) render();
   });
   node.addEventListener('dblclick', () => send({ type: 'openTicket', key: issue.key }));
   node.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') send({ type: 'openTicket', key: issue.key });
+    if (event.key === ' ' && event.target === node) {
+      event.preventDefault();
+      anchor = issue.key;
+      select(toggleSelection(selection, issue.key));
+    }
   });
   return node;
+}
+
+const cardNode = (key: string): HTMLElement | null =>
+  document.querySelector<HTMLElement>(`.card[data-key="${CSS.escape(key)}"]`);
+
+/** Changes the selection without re-rendering, so a double-click still lands on the same card. */
+function select(next: ReadonlySet<string>): void {
+  selection = next;
+  for (const node of document.querySelectorAll<HTMLElement>('.card'))
+    node.classList.toggle('selected', selection.has(node.dataset.key ?? ''));
+}
+
+function dragImage(transfer: DataTransfer, count: number): void {
+  const badge = el('div', { class: 'drag-badge' }, `${count} cards`);
+  document.body.append(badge);
+  transfer.setDragImage(badge, 0, 0);
+  setTimeout(() => badge.remove(), 0);
+}
+
+function dropMany(keys: readonly string[], column: number): void {
+  if (!config) return;
+  if (keys.length === 1) {
+    const [key] = keys;
+    if (key) drop(key, column);
+    return;
+  }
+  const plan = planMultiDrop(keys, issues, config, column, syncing, columnFor);
+  if (plan.move.length === 0) return;
+  batch.start(plan.move);
+  for (const key of plan.move) drop(key, column);
 }
 
 function drop(key: string, column: number, transitionId?: string): void {
@@ -284,7 +396,12 @@ function settle(key: string, ok: boolean, issue: Issue | undefined, message: str
     moves.holdUnconfirmed(key);
   } else {
     moves.rollback(key);
-    if (message) showToast('error', message);
+    const report = batch.has(key) ? batch.settle(key, message) : message;
+    if (report) showToast('error', report);
+  }
+  if (ok) {
+    const report = batch.settle(key, undefined);
+    if (report) showToast('error', report);
   }
   render();
 }
@@ -314,17 +431,31 @@ function onIssues(changed: Issue[], removed: string[]): void {
 }
 
 function onTransitionForm(request: TransitionRequest): void {
+  formQueue.push(request);
+  if (!formOpen) showNextForm();
+}
+
+/** One form at a time, so a multi-card drop asks for each card's fields in turn. */
+function showNextForm(): void {
+  const request = formQueue.shift();
+  formOpen = request !== undefined;
+  if (!request) return;
   transitionDialog(
     request,
-    (values, comment) =>
+    (values, comment) => {
       send({
         type: 'submitTransition',
         key: request.key,
         transitionId: request.transitionId,
         values,
         comment,
-      }),
-    () => send({ type: 'cancelTransition', key: request.key }),
+      });
+      showNextForm();
+    },
+    () => {
+      send({ type: 'cancelTransition', key: request.key });
+      showNextForm();
+    },
   );
 }
 
@@ -365,3 +496,7 @@ window.addEventListener('message', (event: MessageEvent<HostToBoard>) => {
 
 render();
 send({ type: 'ready' });
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && selection.size > 0 && !document.querySelector('.overlay')) select(new Set());
+});

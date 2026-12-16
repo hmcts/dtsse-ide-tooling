@@ -249,6 +249,9 @@ pre code {
   align-items: center;
   margin: 4px 0;
 }
+.board-head select {
+  max-width: 240px;
+}
 .row .grow {
   flex: 1;
 }
@@ -333,6 +336,19 @@ pre code {
 }
 .card:hover {
   border-color: var(--vscode-focusBorder);
+}
+.card.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+  border-color: var(--vscode-focusBorder);
+}
+.drag-badge {
+  position: absolute;
+  top: -1000px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
 }
 .card.dragging {
   opacity: 0.4;
