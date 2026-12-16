@@ -182,6 +182,26 @@ describe('dropdown filters', () => {
     expect(options.assignee[0]).toEqual({ value: NO_VALUE, label: 'Unassigned' });
   });
 
+  it('shows a selected value that is gone under the label it was picked with', () => {
+    const options = buildFilterOptions(
+      [],
+      { epic: 'E-9', assignee: 'u9' },
+      { epic: 'E-9 Gone', assignee: 'Sam Old' },
+    );
+    expect(options.epic).toEqual([{ value: 'E-9', label: 'E-9 Gone' }]);
+    expect(options.assignee).toEqual([{ value: 'u9', label: 'Sam Old' }]);
+  });
+
+  it('treats a parent that is not an epic as no epic', () => {
+    const story = { key: 'S-1', summary: 'Parent story', epic: false };
+    const subtask = issue('A-5', '1', { parent: story });
+    expect(buildFilterOptions([subtask]).epic).toEqual([{ value: NO_VALUE, label: 'No epic' }]);
+    expect(applyDropdownFilters([subtask], { epic: NO_VALUE })).toEqual([subtask]);
+    expect(applyDropdownFilters([subtask], { epic: 'S-1' })).toEqual([]);
+    const lanes = buildLanes(config, [subtask], 'epic');
+    expect(lanes.map((lane) => lane.label)).toEqual(['No epic']);
+  });
+
   it('returns every issue when no filter is set', () => {
     expect(applyDropdownFilters(issues, {})).toHaveLength(4);
   });

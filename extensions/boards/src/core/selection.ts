@@ -53,15 +53,20 @@ export function planMultiDrop(
   screen: readonly string[] = [],
 ): DropPlan {
   const plan: DropPlan = { move: [], skip: [], unavailable: [] };
-  const position = (key: string) => {
-    const index = screen.indexOf(key);
-    return index < 0 ? Number.MAX_SAFE_INTEGER : index;
-  };
-  const columnOf = (key: string) => {
+  const positions = new Map(screen.map((key, index) => [key, index]));
+  const sortKey = new Map<string, [number, number]>();
+  for (const key of keys) {
     const issue = issues.get(key);
-    return issue ? columnFor(issue) : Number.MAX_SAFE_INTEGER;
-  };
-  const ordered = [...keys].sort((a, b) => columnOf(a) - columnOf(b) || position(a) - position(b));
+    sortKey.set(key, [
+      issue ? columnFor(issue) : Number.MAX_SAFE_INTEGER,
+      positions.get(key) ?? Number.MAX_SAFE_INTEGER,
+    ]);
+  }
+  const ordered = [...keys].sort((a, b) => {
+    const [columnA = 0, positionA = 0] = sortKey.get(a) ?? [];
+    const [columnB = 0, positionB = 0] = sortKey.get(b) ?? [];
+    return columnA - columnB || positionA - positionB;
+  });
   for (const key of ordered) {
     const issue = issues.get(key);
     if (!issue || busy.has(key)) plan.unavailable.push(key);

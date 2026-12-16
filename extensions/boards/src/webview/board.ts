@@ -35,13 +35,14 @@ const syncing = new Set<string>();
 const collapsed = new Set<string>();
 let text = '';
 const dropdowns: DropdownFilters = {};
+const dropdownLabels: DropdownFilters = {};
 let swimlane: Swimlane = 'none';
 let dragged: string[] = [];
 let selection: ReadonlySet<string> = new Set();
 let anchor: string | undefined;
 const batch = new MoveBatch();
 const formQueue: TransitionRequest[] = [];
-let formOpen = false;
+let openForm: { key: string; close: () => void } | undefined;
 let deferred = false;
 let loading: string | undefined = 'Loading the board';
 let failure: string | undefined;
@@ -62,15 +63,16 @@ function render(): void {
   }
   deferred = false;
   const focused = document.activeElement;
-  const restore =
-    focused instanceof HTMLInputElement && focused.id === 'filter-text' ? focused.selectionStart : undefined;
+  const restoreId =
+    focused instanceof HTMLElement && focused.id.startsWith('filter-') ? focused.id : undefined;
+  const restore = focused instanceof HTMLInputElement ? focused.selectionStart : undefined;
   if (failure) return mount(root, errorView(failure, refresh));
   if (!view || !config) return mount(root, el('div', { class: 'muted board-scroll' }, loading ?? ''));
   mount(root, page(view, config));
-  if (restore !== undefined) {
-    const input = document.getElementById('filter-text') as HTMLInputElement | null;
-    input?.focus();
-    input?.setSelectionRange(restore, restore);
+  if (restoreId) {
+    const target = document.getElementById(restoreId);
+    target?.focus();
+    if (restore != null && target instanceof HTMLInputElement) target.setSelectionRange(restore, restore);
   }
 }
 
@@ -225,7 +227,7 @@ function header(current: BoardView): HTMLElement {
 }
 
 function dropdownSelects(): HTMLSelectElement[] {
-  const options = buildFilterOptions([...issues.values()], dropdowns);
+  const options = buildFilterOptions([...issues.values()], dropdowns, dropdownLabels);
   return (
     [
       ['epic', 'Epic'],
@@ -233,7 +235,7 @@ function dropdownSelects(): HTMLSelectElement[] {
       ['assignee', 'Assignee'],
     ] as const
   ).map(([key, name]) => {
-    const select = el('select', { 'aria-label': name });
+    const select = el('select', { id: `filter-${key}`, 'aria-label': name });
     select.append(el('option', { value: '', selected: dropdowns[key] === undefined }, `${name}: all`));
     for (const option of options[key])
       select.append(
@@ -241,6 +243,7 @@ function dropdownSelects(): HTMLSelectElement[] {
       );
     select.addEventListener('change', () => {
       dropdowns[key] = select.value === '' ? undefined : select.value;
+      dropdownLabels[key] = select.selectedOptions[0]?.textContent ?? undefined;
       render();
     });
     return select;
@@ -309,6 +312,7 @@ function card(issue: Issue): HTMLElement {
       const order = [...(node.parentElement?.querySelectorAll<HTMLElement>('.card') ?? [])].map(
         (card) => card.dataset.key ?? '',
       );
+      if (anchor === undefined || !order.includes(anchor)) anchor = issue.key;
       select(rangeSelection(order, anchor, issue.key));
       return;
     }
@@ -364,11 +368,6 @@ function dragImage(transfer: DataTransfer, count: number): void {
 
 function dropMany(keys: readonly string[], column: number): void {
   if (!config) return;
-  if (keys.length === 1) {
-    const [key] = keys;
-    if (key) drop(key, column);
-    return;
-  }
   const screen = [...document.querySelectorAll<HTMLElement>('.card')].map((node) => node.dataset.key ?? '');
   const plan = planMultiDrop(keys, issues, config, column, syncing, columnFor, screen);
   const report = batch.start(
@@ -409,8 +408,8 @@ function settle(key: string, ok: boolean, issue: Issue | undefined, message: str
   } else {
     moves.rollback(key);
   }
-  const failure = ok ? undefined : message;
-  const report = batch.has(key) ? batch.settle(key, failure) : failure;
+  const refusal = ok ? undefined : message;
+  const report = batch.has(key) ? batch.settle(key, refusal) : refusal;
   if (report) showToast('error', report);
   render();
 }
@@ -418,6 +417,11 @@ function settle(key: string, ok: boolean, issue: Issue | undefined, message: str
 /** Releases the host's pending state for forms the user has not been shown yet. */
 function dropQueuedForms(): void {
   for (const request of formQueue.splice(0)) send({ type: 'cancelTransition', key: request.key });
+  if (openForm) {
+    openForm.close();
+    send({ type: 'cancelTransition', key: openForm.key });
+    openForm = undefined;
+  }
 }
 
 function onInit(next: BoardView): void {
@@ -447,15 +451,15 @@ function onIssues(changed: Issue[], removed: string[]): void {
 
 function onTransitionForm(request: TransitionRequest): void {
   formQueue.push(request);
-  if (!formOpen) showNextForm();
+  if (!openForm) showNextForm();
 }
 
 /** One form at a time, so a multi-card drop asks for each card's fields in turn. */
 function showNextForm(): void {
   const request = formQueue.shift();
-  formOpen = request !== undefined;
+  openForm = undefined;
   if (!request) return;
-  transitionDialog(
+  const close = transitionDialog(
     request,
     (values, comment) => {
       send({
@@ -472,6 +476,7 @@ function showNextForm(): void {
       showNextForm();
     },
   );
+  openForm = { key: request.key, close };
 }
 
 function onLoading(message: string): void {

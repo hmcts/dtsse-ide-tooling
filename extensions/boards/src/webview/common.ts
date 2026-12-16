@@ -72,7 +72,7 @@ export function transitionDialog(
   request: TransitionRequest,
   onSubmit: (values: FormValues, comment: string) => void,
   onCancel: () => void,
-): void {
+): () => void {
   const values: FormValues = {};
   const overlay = el('div', { class: 'overlay' });
   const close = () => overlay.remove();
@@ -98,7 +98,7 @@ export function transitionDialog(
     body.querySelector('button')?.addEventListener('click', cancel);
     overlay.append(body);
     document.body.append(overlay);
-    return;
+    return close;
   }
 
   for (const field of request.fields.filter((f) => f.kind !== 'unsupported')) {
@@ -158,6 +158,7 @@ export function transitionDialog(
   overlay.append(body);
   document.body.append(overlay);
   body.querySelector<HTMLElement>('select, input, textarea')?.focus();
+  return close;
 }
 
 /** A failure banner that keeps a Refresh button, so the page is never a dead end. */
