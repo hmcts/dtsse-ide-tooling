@@ -1,4 +1,4 @@
-import type { BoardColumn, BoardConfig, Issue, StatusRef, Swimlane, Transition } from './types';
+import type { BoardColumn, BoardConfig, Issue, ParentRef, StatusRef, Swimlane, Transition } from './types';
 
 export function columnIndexOf(config: BoardConfig, statusId: string): number {
   return config.columns.findIndex((column) => column.statusIds.includes(statusId));
@@ -21,17 +21,113 @@ export function filterIssues(issues: readonly Issue[], text: string): Issue[] {
   );
 }
 
+/** Value of a dropdown filter that selects the issues with no epic or no assignee. */
+export const NO_VALUE = '\u0000none';
+
+export interface DropdownFilters {
+  epic?: string;
+  type?: string;
+  assignee?: string;
+}
+
+export interface FilterOption {
+  value: string;
+  label: string;
+}
+
+export interface FilterOptions {
+  epic: FilterOption[];
+  type: FilterOption[];
+  assignee: FilterOption[];
+}
+
+/** The epic an issue belongs to: its parent when that is an epic, or else its parent's epic when the parent is among the loaded issues. */
+function epicOf(issue: Issue, loaded: ReadonlyMap<string, Issue>): ParentRef | undefined {
+  const { parent } = issue;
+  if (!parent) return undefined;
+  if (parent.epic) return parent;
+  const above = loaded.get(parent.key)?.parent;
+  return above?.epic ? above : undefined;
+}
+
+const byKey = (issues: readonly Issue[]): Map<string, Issue> => new Map(issues.map((i) => [i.key, i]));
+
+/** Issues matching every dropdown filter that is set. */
+export function applyDropdownFilters(
+  issues: readonly Issue[],
+  filters: DropdownFilters,
+  loaded: readonly Issue[] = issues,
+): Issue[] {
+  const { epic, type, assignee } = filters;
+  const lookup = byKey(loaded);
+  return issues.filter(
+    (issue) =>
+      (epic === undefined || (epicOf(issue, lookup)?.key ?? NO_VALUE) === epic) &&
+      (type === undefined || issue.type.name === type) &&
+      (assignee === undefined || (issue.assignee?.accountId ?? NO_VALUE) === assignee),
+  );
+}
+
+function optionList(
+  labels: Map<string, string>,
+  none: { label: string; present: boolean } | undefined,
+  selected: string | undefined,
+  selectedLabel: string | undefined,
+): FilterOption[] {
+  if (selected !== undefined && selected !== NO_VALUE && !labels.has(selected))
+    labels.set(selected, selectedLabel ?? selected);
+  const list = [...labels].map(([value, label]) => ({ value, label }));
+  list.sort((a, b) => a.label.localeCompare(b.label));
+  if (none && (none.present || selected === NO_VALUE)) list.unshift({ value: NO_VALUE, label: none.label });
+  return list;
+}
+
+/** The choices for each dropdown, from the loaded issues. A selected value no issue has any more is kept, under the label it was picked with, so it can be seen and cleared. */
+export function buildFilterOptions(
+  issues: readonly Issue[],
+  selected: DropdownFilters = {},
+  selectedLabels: DropdownFilters = {},
+): FilterOptions {
+  const epics = new Map<string, string>();
+  const types = new Map<string, string>();
+  const assignees = new Map<string, string>();
+  const lookup = byKey(issues);
+  let noEpic = false;
+  let unassigned = false;
+  for (const issue of issues) {
+    const epic = epicOf(issue, lookup);
+    if (epic) epics.set(epic.key, `${epic.key} ${epic.summary}`);
+    else noEpic = true;
+    types.set(issue.type.name, issue.type.name);
+    if (issue.assignee) assignees.set(issue.assignee.accountId, issue.assignee.displayName);
+    else unassigned = true;
+  }
+  return {
+    epic: optionList(epics, { label: 'No epic', present: noEpic }, selected.epic, selectedLabels.epic),
+    type: optionList(types, undefined, selected.type, selectedLabels.type),
+    assignee: optionList(
+      assignees,
+      { label: 'Unassigned', present: unassigned },
+      selected.assignee,
+      selectedLabels.assignee,
+    ),
+  };
+}
+
 export interface Lane {
   id: string;
   label: string;
   cells: Issue[][];
 }
 
-function laneOf(issue: Issue, swimlane: Swimlane): { id: string; label: string } {
+function laneOf(
+  issue: Issue,
+  swimlane: Swimlane,
+  loaded: ReadonlyMap<string, Issue>,
+): { id: string; label: string } {
   if (swimlane === 'epic') {
-    return issue.parent
-      ? { id: issue.parent.key, label: `${issue.parent.key} ${issue.parent.summary}` }
-      : { id: '', label: 'No epic' };
+    const epic = epicOf(issue, loaded);
+    return epic ? { id: epic.key, label: `${epic.key} ${epic.summary}` } : { id: '', label: 'No epic' };
   }
   if (swimlane === 'assignee') {
     return issue.assignee
@@ -47,12 +143,14 @@ export function buildLanes(
   issues: readonly Issue[],
   swimlane: Swimlane,
   columnFor: (issue: Issue) => number = (issue) => columnIndexOf(config, issue.status.id),
+  loaded: readonly Issue[] = issues,
 ): Lane[] {
   const lanes = new Map<string, Lane>();
+  const lookup = byKey(loaded);
   for (const issue of issues) {
     const column = columnFor(issue);
     if (column < 0) continue;
-    const { id, label } = laneOf(issue, swimlane);
+    const { id, label } = laneOf(issue, swimlane, lookup);
     let lane = lanes.get(id);
     if (!lane) {
       lane = { id, label, cells: config.columns.map(() => []) };

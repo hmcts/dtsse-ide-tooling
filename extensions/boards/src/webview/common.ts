@@ -72,7 +72,7 @@ export function transitionDialog(
   request: TransitionRequest,
   onSubmit: (values: FormValues, comment: string) => void,
   onCancel: () => void,
-): void {
+): () => void {
   const values: FormValues = {};
   const overlay = el('div', { class: 'overlay' });
   const close = () => overlay.remove();
@@ -95,10 +95,18 @@ export function transitionDialog(
       ),
       el('div', { class: 'actions' }, el('button', { type: 'button', class: 'primary' }, 'Close')),
     );
-    body.querySelector('button')?.addEventListener('click', cancel);
+    const closeButton = body.querySelector('button');
+    closeButton?.addEventListener('click', cancel);
+    overlay.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        cancel();
+      }
+    });
     overlay.append(body);
     document.body.append(overlay);
-    return;
+    closeButton?.focus();
+    return close;
   }
 
   for (const field of request.fields.filter((f) => f.kind !== 'unsupported')) {
@@ -150,11 +158,15 @@ export function transitionDialog(
   });
   cancelButton.addEventListener('click', cancel);
   overlay.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') cancel();
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      cancel();
+    }
   });
   overlay.append(body);
   document.body.append(overlay);
   body.querySelector<HTMLElement>('select, input, textarea')?.focus();
+  return close;
 }
 
 /** A failure banner that keeps a Refresh button, so the page is never a dead end. */

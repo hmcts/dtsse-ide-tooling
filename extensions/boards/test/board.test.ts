@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyDropdownFilters,
+  buildFilterOptions,
   buildLanes,
   chooseMove,
   columnCounts,
@@ -8,6 +10,7 @@ import {
   daysLeft,
   filterIssues,
   initials,
+  NO_VALUE,
   OptimisticMoves,
   pickTransition,
   startTransition,
@@ -127,6 +130,108 @@ describe('filterIssues', () => {
 
   it('returns every card for blank text', () => {
     expect(filterIssues(issues, '  ')).toHaveLength(3);
+  });
+});
+
+describe('dropdown filters', () => {
+  const epicA = { key: 'E-2', summary: 'Alpha', epic: true };
+  const epicB = { key: 'E-1', summary: 'Beta', epic: true };
+  const robin = { accountId: 'u2', displayName: 'Robin Lee' };
+  const alex = { accountId: 'u1', displayName: 'Alex Kay' };
+  const issues = [
+    issue('A-1', '1', { parent: epicA, assignee: robin }),
+    issue('A-2', '1', { parent: epicA, assignee: alex, type: { name: 'Bug', subtask: false } }),
+    issue('A-3', '1', { parent: epicB, type: { name: 'Bug', subtask: false } }),
+    issue('A-4', '1', { assignee: robin }),
+  ];
+  const keys = (list: Issue[]) => list.map((i) => i.key);
+
+  it('builds sorted, deduplicated options with none entries first', () => {
+    const options = buildFilterOptions(issues);
+    expect(options.epic).toEqual([
+      { value: NO_VALUE, label: 'No epic' },
+      { value: 'E-1', label: 'E-1 Beta' },
+      { value: 'E-2', label: 'E-2 Alpha' },
+    ]);
+    expect(options.type.map((o) => o.value)).toEqual(['Bug', 'Story']);
+    expect(options.assignee).toEqual([
+      { value: NO_VALUE, label: 'Unassigned' },
+      { value: 'u1', label: 'Alex Kay' },
+      { value: 'u2', label: 'Robin Lee' },
+    ]);
+  });
+
+  it('omits the none entries when every issue has an epic and an assignee', () => {
+    const options = buildFilterOptions([issues[0] as Issue, issues[1] as Issue]);
+    expect(options.epic.map((o) => o.value)).toEqual(['E-2']);
+    expect(options.assignee.map((o) => o.value)).toEqual(['u1', 'u2']);
+  });
+
+  it('has no options for no issues', () => {
+    expect(buildFilterOptions([])).toEqual({ epic: [], type: [], assignee: [] });
+  });
+
+  it('keeps a selected value that no issue has any more', () => {
+    const options = buildFilterOptions([issues[0] as Issue], {
+      epic: 'E-9',
+      type: 'Task',
+      assignee: NO_VALUE,
+    });
+    expect(options.epic.map((o) => o.value)).toContain('E-9');
+    expect(options.type.map((o) => o.value)).toContain('Task');
+    expect(options.assignee[0]).toEqual({ value: NO_VALUE, label: 'Unassigned' });
+  });
+
+  it('shows a selected value that is gone under the label it was picked with', () => {
+    const options = buildFilterOptions(
+      [],
+      { epic: 'E-9', assignee: 'u9' },
+      { epic: 'E-9 Gone', assignee: 'Sam Old' },
+    );
+    expect(options.epic).toEqual([{ value: 'E-9', label: 'E-9 Gone' }]);
+    expect(options.assignee).toEqual([{ value: 'u9', label: 'Sam Old' }]);
+  });
+
+  it('treats a parent that is not an epic as no epic', () => {
+    const story = { key: 'S-1', summary: 'Parent story', epic: false };
+    const subtask = issue('A-5', '1', { parent: story });
+    expect(buildFilterOptions([subtask]).epic).toEqual([{ value: NO_VALUE, label: 'No epic' }]);
+    expect(applyDropdownFilters([subtask], { epic: NO_VALUE })).toEqual([subtask]);
+    expect(applyDropdownFilters([subtask], { epic: 'S-1' })).toEqual([]);
+    const lanes = buildLanes(config, [subtask], 'epic');
+    expect(lanes.map((lane) => lane.label)).toEqual(['No epic']);
+  });
+
+  it('takes the epic of a sub-task from its loaded parent story', () => {
+    const story = issue('S-1', '1', { parent: { key: 'E-7', summary: 'Seven', epic: true } });
+    const subtask = issue('S-2', '1', { parent: { key: 'S-1', summary: 'Story', epic: false } });
+    const orphan = issue('S-3', '1', { parent: { key: 'S-9', summary: 'Unloaded', epic: false } });
+    const all = [story, subtask, orphan];
+    expect(buildFilterOptions(all).epic.map((o) => o.value)).toEqual([NO_VALUE, 'E-7']);
+    expect(applyDropdownFilters(all, { epic: 'E-7' }).map((i) => i.key)).toEqual(['S-1', 'S-2']);
+    expect(applyDropdownFilters([subtask], { epic: 'E-7' }, all)).toEqual([subtask]);
+    expect(applyDropdownFilters(all, { epic: NO_VALUE })).toEqual([orphan]);
+    const lanes = buildLanes(config, [subtask], 'epic', undefined, all);
+    expect(lanes.map((lane) => lane.id)).toEqual(['E-7']);
+  });
+
+  it('returns every issue when no filter is set', () => {
+    expect(applyDropdownFilters(issues, {})).toHaveLength(4);
+  });
+
+  it('filters by epic, type and assignee, including none', () => {
+    expect(keys(applyDropdownFilters(issues, { epic: 'E-2' }))).toEqual(['A-1', 'A-2']);
+    expect(keys(applyDropdownFilters(issues, { epic: NO_VALUE }))).toEqual(['A-4']);
+    expect(keys(applyDropdownFilters(issues, { type: 'Bug' }))).toEqual(['A-2', 'A-3']);
+    expect(keys(applyDropdownFilters(issues, { assignee: NO_VALUE }))).toEqual(['A-3']);
+    expect(keys(applyDropdownFilters(issues, { assignee: 'u2' }))).toEqual(['A-1', 'A-4']);
+  });
+
+  it('combines the filters with each other and with the text filter', () => {
+    expect(keys(applyDropdownFilters(issues, { epic: 'E-2', type: 'Bug' }))).toEqual(['A-2']);
+    expect(applyDropdownFilters(issues, { epic: 'E-1', assignee: 'u1' })).toEqual([]);
+    const byText = filterIssues(issues, 'a-');
+    expect(keys(applyDropdownFilters(byText, { assignee: 'u2', epic: 'E-2' }))).toEqual(['A-1']);
   });
 });
 
