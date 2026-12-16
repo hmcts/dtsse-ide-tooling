@@ -1,0 +1,65 @@
+<idea-plugin>
+  <id>uk.gov.hmcts.builds</id>
+  <name>HMCTS Builds</name>
+  <vendor url="https://github.com/hmcts/dtsse-ide-tooling">HMCTS</vendor>
+
+  <description><![CDATA[
+    Watch HMCTS CFT Jenkins pipelines by team, get alerts when your pull request builds finish,
+    and investigate failures with Claude.
+  ]]></description>
+
+  <depends>com.intellij.modules.platform</depends>
+  <depends>org.jetbrains.plugins.terminal</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <toolWindow id="HMCTS Builds" anchor="left" icon="/icons/builds.svg"
+                factoryClass="uk.gov.hmcts.builds.ide.PipelineToolWindowFactory"/>
+    <statusBarWidgetFactory id="HmctsBuilds.RepoStatus" order="after positionWidget"
+                            implementation="uk.gov.hmcts.builds.ide.RepoStatusWidgetFactory"/>
+    <notificationGroup id="HMCTS Builds" displayType="STICKY_BALLOON"/>
+    <applicationConfigurable parentId="tools" id="uk.gov.hmcts.builds.settings" displayName="HMCTS Builds"
+                             instance="uk.gov.hmcts.builds.ide.BuildsConfigurable"/>
+    <postStartupActivity implementation="uk.gov.hmcts.builds.ide.BuildsStartup"/>
+  </extensions>
+
+  <actions>
+    <action id="HmctsBuilds.Refresh" class="uk.gov.hmcts.builds.ide.RefreshAction"
+            text="Refresh" description="Reload the pipelines and the repo status" icon="AllIcons.Actions.Refresh"/>
+    <action id="HmctsBuilds.SetCredentials" class="uk.gov.hmcts.builds.ide.SetCredentialsAction"
+            text="Set Credentials" description="Store the Jenkins URL, username and API token" icon="AllIcons.General.User"/>
+    <action id="HmctsBuilds.OpenInJenkins" class="uk.gov.hmcts.builds.ide.OpenInJenkinsAction"
+            text="Open in Jenkins" icon="AllIcons.Ide.External_link_arrow"/>
+    <action id="HmctsBuilds.CopyLink" class="uk.gov.hmcts.builds.ide.CopyLinkAction"
+            text="Copy Link" icon="AllIcons.Actions.Copy"/>
+    <action id="HmctsBuilds.OpenPullRequest" class="uk.gov.hmcts.builds.ide.OpenPullRequestAction"
+            text="Open Pull Request" icon="AllIcons.Vcs.Merge"/>
+    <action id="HmctsBuilds.Investigate" class="uk.gov.hmcts.builds.ide.InvestigateAction"
+            text="Investigate with Claude" description="Open a terminal that asks Claude to investigate this failed build"
+            icon="AllIcons.Actions.Lightning"/>
+    <action id="HmctsBuilds.SignInToGitHub" class="uk.gov.hmcts.builds.ide.SignInToGitHubAction"
+            text="Sign in to GitHub" description="Enable PR alerts" icon="AllIcons.Vcs.Vendors.Github"/>
+
+    <group id="HmctsBuilds.Toolbar">
+      <reference ref="HmctsBuilds.Refresh"/>
+      <reference ref="HmctsBuilds.SetCredentials"/>
+      <reference ref="HmctsBuilds.SignInToGitHub"/>
+    </group>
+
+    <group id="HmctsBuilds.ContextMenu">
+      <reference ref="HmctsBuilds.OpenInJenkins"/>
+      <reference ref="HmctsBuilds.CopyLink"/>
+      <reference ref="HmctsBuilds.OpenPullRequest"/>
+      <separator/>
+      <reference ref="HmctsBuilds.Investigate"/>
+      <separator/>
+      <reference ref="HmctsBuilds.Refresh"/>
+    </group>
+
+    <group id="HmctsBuilds.ToolsMenu" text="HMCTS Builds" popup="true">
+      <reference ref="HmctsBuilds.Refresh"/>
+      <reference ref="HmctsBuilds.SetCredentials"/>
+      <reference ref="HmctsBuilds.SignInToGitHub"/>
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+    </group>
+  </actions>
+</idea-plugin>
