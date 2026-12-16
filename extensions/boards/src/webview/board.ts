@@ -36,7 +36,6 @@ const collapsed = new Set<string>();
 let text = '';
 const dropdowns: DropdownFilters = {};
 let swimlane: Swimlane = 'none';
-let dragKey: string | undefined;
 let dragged: string[] = [];
 let selection: ReadonlySet<string> = new Set();
 let anchor: string | undefined;
@@ -57,7 +56,7 @@ function refresh(): void {
 const columnFor = (issue: Issue): number => (config ? moves.columnFor(config, issue) : -1);
 
 function render(): void {
-  if (dragKey) {
+  if (dragged.length > 0) {
     deferred = true;
     return;
   }
@@ -77,12 +76,14 @@ function render(): void {
 
 function page(current: BoardView, board: BoardConfig): HTMLElement {
   const visible = applyDropdownFilters(filterIssues([...issues.values()], text), dropdowns);
-  selection = pruneSelection(
-    selection,
-    visible.map((issue) => issue.key),
-  );
   const counts = columnCounts(board, visible, columnFor);
   const lanes = buildLanes(board, visible, swimlane, columnFor);
+  selection = pruneSelection(
+    selection,
+    lanes
+      .filter((lane) => !collapsed.has(lane.id))
+      .flatMap((lane) => lane.cells.flat().map((issue) => issue.key)),
+  );
   const template = `repeat(${board.columns.length}, minmax(220px, 1fr))`;
 
   const headers = el(
@@ -109,7 +110,9 @@ function page(current: BoardView, board: BoardConfig): HTMLElement {
 
   const body = el('div', { class: 'board-scroll' }, headers);
   body.addEventListener('click', (event) => {
-    if (event.target instanceof Element && !event.target.closest('.card')) select(new Set());
+    const target = event.target;
+    if (target === body || (target instanceof Element && target.classList.contains('cell')))
+      select(new Set());
   });
   for (const lane of lanes) {
     const isCollapsed = collapsed.has(lane.id);
@@ -249,7 +252,7 @@ function cellElement(cell: Issue[], index: number, board: BoardConfig): HTMLElem
   const over = column ? wipState(cell.length, column) === 'over' : false;
   const node = el('div', { class: `cell${over ? ' wip-over' : ''}`, 'data-column': String(index) });
   node.addEventListener('dragover', (event) => {
-    if (!dragKey) return;
+    if (dragged.length === 0) return;
     event.preventDefault();
     node.classList.add('over');
   });
@@ -259,11 +262,9 @@ function cellElement(cell: Issue[], index: number, board: BoardConfig): HTMLElem
   node.addEventListener('drop', (event) => {
     event.preventDefault();
     node.classList.remove('over');
-    const key = dragKey;
-    dragKey = undefined;
     const keys = dragged;
     dragged = [];
-    if (key) dropMany(keys.length > 0 ? keys : [key], index);
+    if (keys.length > 0) dropMany(keys, index);
     if (deferred) render();
   });
   for (const issue of cell) node.append(card(issue));
@@ -300,6 +301,9 @@ function card(issue: Issue): HTMLElement {
         : avatar(issue.assignee),
     ),
   );
+  node.addEventListener('mousedown', (event) => {
+    if (event.shiftKey) event.preventDefault();
+  });
   node.addEventListener('click', (event) => {
     if (event.shiftKey) {
       const order = [...(node.parentElement?.querySelectorAll<HTMLElement>('.card') ?? [])].map(
@@ -316,7 +320,6 @@ function card(issue: Issue): HTMLElement {
       anchor = issue.key;
       select(new Set([issue.key]));
     }
-    dragKey = issue.key;
     dragged = dragKeys(selection, issue.key);
     event.dataTransfer?.setData('text/plain', dragged.join(' '));
     if (event.dataTransfer) {
@@ -326,7 +329,6 @@ function card(issue: Issue): HTMLElement {
     for (const key of dragged) cardNode(key)?.classList.add('dragging');
   });
   node.addEventListener('dragend', () => {
-    dragKey = undefined;
     dragged = [];
     for (const dragging of document.querySelectorAll('.card.dragging')) dragging.classList.remove('dragging');
     if (deferred) render();
@@ -367,24 +369,34 @@ function dropMany(keys: readonly string[], column: number): void {
     if (key) drop(key, column);
     return;
   }
-  const plan = planMultiDrop(keys, issues, config, column, syncing, columnFor);
-  if (plan.move.length === 0) return;
-  batch.start(plan.move);
-  for (const key of plan.move) drop(key, column);
+  const screen = [...document.querySelectorAll<HTMLElement>('.card')].map((node) => node.dataset.key ?? '');
+  const plan = planMultiDrop(keys, issues, config, column, syncing, columnFor, screen);
+  const report = batch.start(
+    plan.move,
+    plan.unavailable.map((key) => `${key} is still updating.`),
+  );
+  if (report) showToast('error', report);
+  let started = false;
+  for (const key of plan.move) started = startMove(key, column) || started;
+  if (started) render();
 }
 
 function drop(key: string, column: number, transitionId?: string): void {
+  if (startMove(key, column, transitionId)) render();
+}
+
+function startMove(key: string, column: number, transitionId?: string): boolean {
   const issue = issues.get(key);
-  if (!issue || !config || syncing.has(key)) return;
-  if (transitionId === undefined && columnFor(issue) === column) return;
+  if (!issue || !config || syncing.has(key)) return false;
+  if (transitionId === undefined && columnFor(issue) === column) return false;
   moves.begin(key, column);
   syncing.add(key);
-  render();
   send(
     transitionId === undefined
       ? { type: 'moveCard', key, column }
       : { type: 'moveCard', key, column, transitionId },
   );
+  return true;
 }
 
 function settle(key: string, ok: boolean, issue: Issue | undefined, message: string | undefined): void {
@@ -396,17 +408,20 @@ function settle(key: string, ok: boolean, issue: Issue | undefined, message: str
     moves.holdUnconfirmed(key);
   } else {
     moves.rollback(key);
-    const report = batch.has(key) ? batch.settle(key, message) : message;
-    if (report) showToast('error', report);
   }
-  if (ok) {
-    const report = batch.settle(key, undefined);
-    if (report) showToast('error', report);
-  }
+  const failure = ok ? undefined : message;
+  const report = batch.has(key) ? batch.settle(key, failure) : failure;
+  if (report) showToast('error', report);
   render();
 }
 
+/** Releases the host's pending state for forms the user has not been shown yet. */
+function dropQueuedForms(): void {
+  for (const request of formQueue.splice(0)) send({ type: 'cancelTransition', key: request.key });
+}
+
 function onInit(next: BoardView): void {
+  dropQueuedForms();
   failure = undefined;
   view = next;
   config = {
@@ -460,6 +475,7 @@ function showNextForm(): void {
 }
 
 function onLoading(message: string): void {
+  dropQueuedForms();
   failure = undefined;
   loading = message;
   view = undefined;

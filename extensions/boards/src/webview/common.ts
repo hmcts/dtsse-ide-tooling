@@ -150,7 +150,10 @@ export function transitionDialog(
   });
   cancelButton.addEventListener('click', cancel);
   overlay.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') cancel();
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      cancel();
+    }
   });
   overlay.append(body);
   document.body.append(overlay);

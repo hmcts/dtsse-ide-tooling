@@ -90,6 +90,24 @@ describe('planMultiDrop', () => {
     });
   });
 
+  it('orders the moves by column and then by position on screen', () => {
+    const many = new Map([
+      ['A', issue('A', '1')],
+      ['B', issue('B', '1')],
+      ['C', issue('C', '1')],
+      ['D', issue('D', '1')],
+    ]);
+    const columnFor = (i: Issue) => (i.key === 'D' ? 0 : 1);
+    const plan = planMultiDrop(['C', 'A', 'D', 'B', 'X'], many, config, 2, new Set(), columnFor, [
+      'A',
+      'B',
+      'C',
+      'D',
+    ]);
+    expect(plan.move).toEqual(['D', 'A', 'B', 'C']);
+    expect(plan.unavailable).toEqual(['X']);
+  });
+
   it('places a card by a pending move', () => {
     const plan = planMultiDrop(['A'], issues, config, 1, new Set(), () => 1);
     expect(plan.skip).toEqual(['A']);
@@ -122,10 +140,34 @@ describe('MoveBatch', () => {
     expect(batch.settle('B', undefined)).toBeUndefined();
   });
 
+  it('adds a new drop to the batch in flight and keeps its failures', () => {
+    const batch = new MoveBatch();
+    batch.start(['A']);
+    batch.settle('A', undefined);
+    batch.start(['B', 'C']);
+    expect(batch.start(['D'])).toBeUndefined();
+    batch.settle('B', 'B failed.');
+    expect(batch.has('D')).toBe(true);
+    batch.settle('C', undefined);
+    expect(batch.settle('D', 'D failed.')).toBe('2 cards did not move. B failed. D failed.');
+  });
+
+  it('includes notes on cards that could not start in the report', () => {
+    const batch = new MoveBatch();
+    expect(batch.start(['A'], ['B is still updating.'])).toBeUndefined();
+    expect(batch.settle('A', 'A failed.')).toBe('2 cards did not move. B is still updating. A failed.');
+  });
+
+  it('reports the notes at once when nothing was started', () => {
+    expect(new MoveBatch().start([], ['B is still updating.'])).toBe('B is still updating.');
+    expect(new MoveBatch().start([])).toBeUndefined();
+  });
+
   it('forgets an earlier batch when a new one starts', () => {
     const batch = new MoveBatch();
     batch.start(['A', 'B']);
     batch.settle('A', 'A failed.');
+    batch.settle('B', undefined);
     batch.start(['C']);
     expect(batch.settle('C', undefined)).toBeUndefined();
   });

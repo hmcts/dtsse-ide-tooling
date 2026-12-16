@@ -35,7 +35,7 @@ export function dragKeys(selection: ReadonlySet<string>, key: string): string[] 
 }
 
 export interface DropPlan {
-  /** Keys to send through the single-card move. */
+  /** Keys to send through the single-card move, by column and then by position on screen. */
   move: string[];
   /** Keys already in the target column. */
   skip: string[];
@@ -50,9 +50,19 @@ export function planMultiDrop(
   column: number,
   busy: ReadonlySet<string>,
   columnFor: (issue: Issue) => number = (issue) => columnIndexOf(config, issue.status.id),
+  screen: readonly string[] = [],
 ): DropPlan {
   const plan: DropPlan = { move: [], skip: [], unavailable: [] };
-  for (const key of keys) {
+  const position = (key: string) => {
+    const index = screen.indexOf(key);
+    return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  const columnOf = (key: string) => {
+    const issue = issues.get(key);
+    return issue ? columnFor(issue) : Number.MAX_SAFE_INTEGER;
+  };
+  const ordered = [...keys].sort((a, b) => columnOf(a) - columnOf(b) || position(a) - position(b));
+  for (const key of ordered) {
     const issue = issues.get(key);
     if (!issue || busy.has(key)) plan.unavailable.push(key);
     else if (columnFor(issue) === column) plan.skip.push(key);
@@ -66,10 +76,12 @@ export class MoveBatch {
   private readonly open = new Set<string>();
   private readonly failures: string[] = [];
 
-  start(keys: Iterable<string>): void {
-    this.open.clear();
-    this.failures.length = 0;
+  /** Adds the moves to the batch in flight, or begins a new one. The notes are failures already known; the report comes back at once when nothing is left open. */
+  start(keys: Iterable<string>, notes: readonly string[] = []): string | undefined {
+    if (this.open.size === 0) this.failures.length = 0;
     for (const key of keys) this.open.add(key);
+    this.failures.push(...notes);
+    return this.report();
   }
 
   has(key: string): boolean {
@@ -80,6 +92,10 @@ export class MoveBatch {
   settle(key: string, message: string | undefined): string | undefined {
     if (!this.open.delete(key)) return undefined;
     if (message) this.failures.push(message);
+    return this.report();
+  }
+
+  private report(): string | undefined {
     if (this.open.size > 0 || this.failures.length === 0) return undefined;
     const report =
       this.failures.length === 1
