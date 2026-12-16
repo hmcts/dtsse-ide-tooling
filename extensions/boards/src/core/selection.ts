@@ -29,18 +29,20 @@ export function pruneSelection(
   return kept.length === selection.size ? selection : new Set(kept);
 }
 
-/** The keys a drag carries: the whole selection when the dragged card is in it, otherwise the card alone. */
-export function dragKeys(selection: ReadonlySet<string>, key: string): string[] {
-  return selection.has(key) ? [...selection] : [key];
+/** The keys a drag carries: the whole selection when the dragged card is in it, otherwise the card alone. Cards still updating stay behind. */
+export function dragKeys(
+  selection: ReadonlySet<string>,
+  key: string,
+  busy: ReadonlySet<string> = new Set(),
+): string[] {
+  return (selection.has(key) ? [...selection] : [key]).filter((k) => !busy.has(k));
 }
 
 export interface DropPlan {
   /** Keys to send through the single-card move, by column and then by position on screen. */
   move: string[];
-  /** Keys already in the target column. */
-  skip: string[];
-  /** Keys that are not on the board or are already being updated. */
-  unavailable: string[];
+  /** Keys that are no longer on the board. */
+  missing: string[];
 }
 
 export function planMultiDrop(
@@ -52,7 +54,7 @@ export function planMultiDrop(
   columnFor: (issue: Issue) => number = (issue) => columnIndexOf(config, issue.status.id),
   screen: readonly string[] = [],
 ): DropPlan {
-  const plan: DropPlan = { move: [], skip: [], unavailable: [] };
+  const plan: DropPlan = { move: [], missing: [] };
   const positions = new Map(screen.map((key, index) => [key, index]));
   const sortKey = new Map<string, [number, number]>();
   for (const key of keys) {
@@ -69,11 +71,45 @@ export function planMultiDrop(
   });
   for (const key of ordered) {
     const issue = issues.get(key);
-    if (!issue || busy.has(key)) plan.unavailable.push(key);
-    else if (columnFor(issue) === column) plan.skip.push(key);
-    else plan.move.push(key);
+    if (!issue) plan.missing.push(key);
+    else if (!busy.has(key) && columnFor(issue) !== column) plan.move.push(key);
   }
   return plan;
+}
+
+export interface QueuedMove {
+  key: string;
+  column: number;
+  transitionId?: string;
+}
+
+/** Moves waiting to be sent one at a time, so the host runs one transition at once. */
+export class MoveQueue {
+  private readonly waiting: QueuedMove[] = [];
+  private inFlight: string | undefined;
+
+  add(move: QueuedMove): void {
+    this.waiting.push(move);
+  }
+
+  /** The next move to send, once the one in flight has finished. */
+  next(): QueuedMove | undefined {
+    if (this.inFlight !== undefined) return undefined;
+    const move = this.waiting.shift();
+    this.inFlight = move?.key;
+    return move;
+  }
+
+  finish(key: string): void {
+    if (this.inFlight === key) this.inFlight = undefined;
+  }
+
+  /** Removes and returns the waiting moves whose key matches. */
+  removeWhere(test: (key: string) => boolean): QueuedMove[] {
+    const removed = this.waiting.filter((move) => test(move.key));
+    for (const move of removed) this.waiting.splice(this.waiting.indexOf(move), 1);
+    return removed;
+  }
 }
 
 /** Collects the outcomes of the moves in one multi-card drop so the failures are reported once, when the last one settles. */

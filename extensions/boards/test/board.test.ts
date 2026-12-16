@@ -202,6 +202,19 @@ describe('dropdown filters', () => {
     expect(lanes.map((lane) => lane.label)).toEqual(['No epic']);
   });
 
+  it('takes the epic of a sub-task from its loaded parent story', () => {
+    const story = issue('S-1', '1', { parent: { key: 'E-7', summary: 'Seven', epic: true } });
+    const subtask = issue('S-2', '1', { parent: { key: 'S-1', summary: 'Story', epic: false } });
+    const orphan = issue('S-3', '1', { parent: { key: 'S-9', summary: 'Unloaded', epic: false } });
+    const all = [story, subtask, orphan];
+    expect(buildFilterOptions(all).epic.map((o) => o.value)).toEqual([NO_VALUE, 'E-7']);
+    expect(applyDropdownFilters(all, { epic: 'E-7' }).map((i) => i.key)).toEqual(['S-1', 'S-2']);
+    expect(applyDropdownFilters([subtask], { epic: 'E-7' }, all)).toEqual([subtask]);
+    expect(applyDropdownFilters(all, { epic: NO_VALUE })).toEqual([orphan]);
+    const lanes = buildLanes(config, [subtask], 'epic', undefined, all);
+    expect(lanes.map((lane) => lane.id)).toEqual(['E-7']);
+  });
+
   it('returns every issue when no filter is set', () => {
     expect(applyDropdownFilters(issues, {})).toHaveLength(4);
   });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dragKeys,
   MoveBatch,
+  MoveQueue,
   planMultiDrop,
   pruneSelection,
   rangeSelection,
@@ -64,6 +65,7 @@ describe('selection', () => {
     const selection = new Set(['A', 'B']);
     expect(dragKeys(selection, 'B')).toEqual(['A', 'B']);
     expect(dragKeys(selection, 'C')).toEqual(['C']);
+    expect(dragKeys(selection, 'B', new Set(['A']))).toEqual(['B']);
   });
 });
 
@@ -74,19 +76,17 @@ describe('planMultiDrop', () => {
     ['C', issue('C', '5')],
   ]);
 
-  it('moves cards outside the column and skips those already in it', () => {
+  it('moves cards outside the column and leaves those already in it', () => {
     expect(planMultiDrop(['A', 'B', 'C'], issues, config, 1, new Set())).toEqual({
       move: ['A', 'B'],
-      skip: ['C'],
-      unavailable: [],
+      missing: [],
     });
   });
 
-  it('leaves out unknown and updating cards', () => {
+  it('leaves out updating cards quietly and reports unknown ones as missing', () => {
     expect(planMultiDrop(['A', 'B', 'X'], issues, config, 1, new Set(['B']))).toEqual({
       move: ['A'],
-      skip: [],
-      unavailable: ['B', 'X'],
+      missing: ['X'],
     });
   });
 
@@ -105,12 +105,12 @@ describe('planMultiDrop', () => {
       'D',
     ]);
     expect(plan.move).toEqual(['D', 'A', 'B', 'C']);
-    expect(plan.unavailable).toEqual(['X']);
+    expect(plan.missing).toEqual(['X']);
   });
 
   it('places a card by a pending move', () => {
     const plan = planMultiDrop(['A'], issues, config, 1, new Set(), () => 1);
-    expect(plan.skip).toEqual(['A']);
+    expect(plan.move).toEqual([]);
   });
 });
 
@@ -170,5 +170,28 @@ describe('MoveBatch', () => {
     batch.settle('B', undefined);
     batch.start(['C']);
     expect(batch.settle('C', undefined)).toBeUndefined();
+  });
+});
+
+describe('MoveQueue', () => {
+  it('hands out one move at a time, in order, as each finishes', () => {
+    const queue = new MoveQueue();
+    queue.add({ key: 'A', column: 1 });
+    queue.add({ key: 'B', column: 1, transitionId: '7' });
+    expect(queue.next()).toEqual({ key: 'A', column: 1 });
+    expect(queue.next()).toBeUndefined();
+    queue.finish('B');
+    expect(queue.next()).toBeUndefined();
+    queue.finish('A');
+    expect(queue.next()).toEqual({ key: 'B', column: 1, transitionId: '7' });
+    queue.finish('B');
+    expect(queue.next()).toBeUndefined();
+  });
+
+  it('removes the waiting moves for keys that fail the test', () => {
+    const queue = new MoveQueue();
+    for (const key of ['A', 'B', 'C']) queue.add({ key, column: 0 });
+    expect(queue.removeWhere((key) => key !== 'B').map((m) => m.key)).toEqual(['A', 'C']);
+    expect(queue.next()?.key).toBe('B');
   });
 });

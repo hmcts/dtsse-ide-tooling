@@ -41,17 +41,28 @@ export interface FilterOptions {
   assignee: FilterOption[];
 }
 
-/** The issue's parent when that parent is an epic; a sub-task's parent story is not. */
-function epicOf(issue: Issue): ParentRef | undefined {
-  return issue.parent?.epic ? issue.parent : undefined;
+/** The epic an issue belongs to: its parent when that is an epic, or else its parent's epic when the parent is among the loaded issues. */
+function epicOf(issue: Issue, loaded: ReadonlyMap<string, Issue>): ParentRef | undefined {
+  const { parent } = issue;
+  if (!parent) return undefined;
+  if (parent.epic) return parent;
+  const above = loaded.get(parent.key)?.parent;
+  return above?.epic ? above : undefined;
 }
 
+const byKey = (issues: readonly Issue[]): Map<string, Issue> => new Map(issues.map((i) => [i.key, i]));
+
 /** Issues matching every dropdown filter that is set. */
-export function applyDropdownFilters(issues: readonly Issue[], filters: DropdownFilters): Issue[] {
+export function applyDropdownFilters(
+  issues: readonly Issue[],
+  filters: DropdownFilters,
+  loaded: readonly Issue[] = issues,
+): Issue[] {
   const { epic, type, assignee } = filters;
+  const lookup = byKey(loaded);
   return issues.filter(
     (issue) =>
-      (epic === undefined || (epicOf(issue)?.key ?? NO_VALUE) === epic) &&
+      (epic === undefined || (epicOf(issue, lookup)?.key ?? NO_VALUE) === epic) &&
       (type === undefined || issue.type.name === type) &&
       (assignee === undefined || (issue.assignee?.accountId ?? NO_VALUE) === assignee),
   );
@@ -80,10 +91,11 @@ export function buildFilterOptions(
   const epics = new Map<string, string>();
   const types = new Map<string, string>();
   const assignees = new Map<string, string>();
+  const lookup = byKey(issues);
   let noEpic = false;
   let unassigned = false;
   for (const issue of issues) {
-    const epic = epicOf(issue);
+    const epic = epicOf(issue, lookup);
     if (epic) epics.set(epic.key, `${epic.key} ${epic.summary}`);
     else noEpic = true;
     types.set(issue.type.name, issue.type.name);
@@ -108,9 +120,13 @@ export interface Lane {
   cells: Issue[][];
 }
 
-function laneOf(issue: Issue, swimlane: Swimlane): { id: string; label: string } {
+function laneOf(
+  issue: Issue,
+  swimlane: Swimlane,
+  loaded: ReadonlyMap<string, Issue>,
+): { id: string; label: string } {
   if (swimlane === 'epic') {
-    const epic = epicOf(issue);
+    const epic = epicOf(issue, loaded);
     return epic ? { id: epic.key, label: `${epic.key} ${epic.summary}` } : { id: '', label: 'No epic' };
   }
   if (swimlane === 'assignee') {
@@ -127,12 +143,14 @@ export function buildLanes(
   issues: readonly Issue[],
   swimlane: Swimlane,
   columnFor: (issue: Issue) => number = (issue) => columnIndexOf(config, issue.status.id),
+  loaded: readonly Issue[] = issues,
 ): Lane[] {
   const lanes = new Map<string, Lane>();
+  const lookup = byKey(loaded);
   for (const issue of issues) {
     const column = columnFor(issue);
     if (column < 0) continue;
-    const { id, label } = laneOf(issue, swimlane);
+    const { id, label } = laneOf(issue, swimlane, lookup);
     let lane = lanes.get(id);
     if (!lane) {
       lane = { id, label, cells: config.columns.map(() => []) };

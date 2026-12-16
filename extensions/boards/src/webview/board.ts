@@ -14,6 +14,7 @@ import type { BoardToHost, BoardView, HostToBoard, TransitionRequest } from '../
 import {
   dragKeys,
   MoveBatch,
+  MoveQueue,
   planMultiDrop,
   pruneSelection,
   rangeSelection,
@@ -41,7 +42,7 @@ let dragged: string[] = [];
 let selection: ReadonlySet<string> = new Set();
 let anchor: string | undefined;
 const batch = new MoveBatch();
-const formQueue: TransitionRequest[] = [];
+const queue = new MoveQueue();
 let openForm: { key: string; close: () => void } | undefined;
 let deferred = false;
 let loading: string | undefined = 'Loading the board';
@@ -77,9 +78,10 @@ function render(): void {
 }
 
 function page(current: BoardView, board: BoardConfig): HTMLElement {
-  const visible = applyDropdownFilters(filterIssues([...issues.values()], text), dropdowns);
+  const loaded = [...issues.values()];
+  const visible = applyDropdownFilters(filterIssues(loaded, text), dropdowns, loaded);
   const counts = columnCounts(board, visible, columnFor);
-  const lanes = buildLanes(board, visible, swimlane, columnFor);
+  const lanes = buildLanes(board, visible, swimlane, columnFor, loaded);
   selection = pruneSelection(
     selection,
     lanes
@@ -324,7 +326,7 @@ function card(issue: Issue): HTMLElement {
       anchor = issue.key;
       select(new Set([issue.key]));
     }
-    dragged = dragKeys(selection, issue.key);
+    dragged = dragKeys(selection, issue.key, syncing);
     event.dataTransfer?.setData('text/plain', dragged.join(' '));
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = 'move';
@@ -372,34 +374,44 @@ function dropMany(keys: readonly string[], column: number): void {
   const plan = planMultiDrop(keys, issues, config, column, syncing, columnFor, screen);
   const report = batch.start(
     plan.move,
-    plan.unavailable.map((key) => `${key} is still updating.`),
+    plan.missing.map((key) => `${key} is no longer on the board.`),
   );
   if (report) showToast('error', report);
   let started = false;
-  for (const key of plan.move) started = startMove(key, column) || started;
+  for (const key of plan.move) started = enqueueMove(key, column) || started;
   if (started) render();
+  pump();
 }
 
 function drop(key: string, column: number, transitionId?: string): void {
-  if (startMove(key, column, transitionId)) render();
+  if (enqueueMove(key, column, transitionId)) render();
+  pump();
 }
 
-function startMove(key: string, column: number, transitionId?: string): boolean {
+/** Shows the card as moving and queues the move; it is sent when the ones before it have settled. */
+function enqueueMove(key: string, column: number, transitionId?: string): boolean {
   const issue = issues.get(key);
   if (!issue || !config || syncing.has(key)) return false;
   if (transitionId === undefined && columnFor(issue) === column) return false;
   moves.begin(key, column);
   syncing.add(key);
-  send(
-    transitionId === undefined
-      ? { type: 'moveCard', key, column }
-      : { type: 'moveCard', key, column, transitionId },
-  );
+  queue.add(transitionId === undefined ? { key, column } : { key, column, transitionId });
   return true;
+}
+
+function pump(): void {
+  const move = queue.next();
+  if (!move) return;
+  send(
+    move.transitionId === undefined
+      ? { type: 'moveCard', key: move.key, column: move.column }
+      : { type: 'moveCard', key: move.key, column: move.column, transitionId: move.transitionId },
+  );
 }
 
 function settle(key: string, ok: boolean, issue: Issue | undefined, message: string | undefined): void {
   syncing.delete(key);
+  queue.finish(key);
   if (ok && issue) {
     moves.settle(key);
     issues.set(issue.key, issue);
@@ -412,20 +424,25 @@ function settle(key: string, ok: boolean, issue: Issue | undefined, message: str
   const report = batch.has(key) ? batch.settle(key, refusal) : refusal;
   if (report) showToast('error', report);
   render();
+  pump();
 }
 
-/** Releases the host's pending state for forms the user has not been shown yet. */
-function dropQueuedForms(): void {
-  for (const request of formQueue.splice(0)) send({ type: 'cancelTransition', key: request.key });
-  if (openForm) {
+/** Releases moves and forms for cards the reloaded board no longer has; the rest carry on. */
+function dropVanished(): void {
+  if (openForm && !issues.has(openForm.key)) {
     openForm.close();
     send({ type: 'cancelTransition', key: openForm.key });
     openForm = undefined;
   }
+  for (const { key } of queue.removeWhere((key) => !issues.has(key))) {
+    moves.rollback(key);
+    syncing.delete(key);
+    const report = batch.settle(key, `${key} is no longer on the board.`);
+    if (report) showToast('error', report);
+  }
 }
 
 function onInit(next: BoardView): void {
-  dropQueuedForms();
   failure = undefined;
   view = next;
   config = {
@@ -438,6 +455,7 @@ function onInit(next: BoardView): void {
   issues.clear();
   for (const issue of next.issues) issues.set(issue.key, issue);
   moves.confirmAll();
+  dropVanished();
   for (const key of moves.pendingKeys()) if (!issues.has(key)) moves.rollback(key);
   render();
 }
@@ -450,18 +468,11 @@ function onIssues(changed: Issue[], removed: string[]): void {
 }
 
 function onTransitionForm(request: TransitionRequest): void {
-  formQueue.push(request);
-  if (!openForm) showNextForm();
-}
-
-/** One form at a time, so a multi-card drop asks for each card's fields in turn. */
-function showNextForm(): void {
-  const request = formQueue.shift();
-  openForm = undefined;
-  if (!request) return;
+  openForm?.close();
   const close = transitionDialog(
     request,
     (values, comment) => {
+      openForm = undefined;
       send({
         type: 'submitTransition',
         key: request.key,
@@ -469,18 +480,16 @@ function showNextForm(): void {
         values,
         comment,
       });
-      showNextForm();
     },
     () => {
+      openForm = undefined;
       send({ type: 'cancelTransition', key: request.key });
-      showNextForm();
     },
   );
   openForm = { key: request.key, close };
 }
 
 function onLoading(message: string): void {
-  dropQueuedForms();
   failure = undefined;
   loading = message;
   view = undefined;
