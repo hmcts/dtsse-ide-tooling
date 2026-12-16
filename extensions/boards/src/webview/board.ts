@@ -306,9 +306,6 @@ function card(issue: Issue): HTMLElement {
         : avatar(issue.assignee),
     ),
   );
-  node.addEventListener('mousedown', (event) => {
-    if (event.shiftKey) event.preventDefault();
-  });
   node.addEventListener('click', (event) => {
     if (event.shiftKey) {
       const order = [...(node.parentElement?.querySelectorAll<HTMLElement>('.card') ?? [])].map(
@@ -468,7 +465,10 @@ function onIssues(changed: Issue[], removed: string[]): void {
 }
 
 function onTransitionForm(request: TransitionRequest): void {
-  openForm?.close();
+  if (openForm) {
+    openForm.close();
+    send({ type: 'cancelTransition', key: openForm.key });
+  }
   const close = transitionDialog(
     request,
     (values, comment) => {

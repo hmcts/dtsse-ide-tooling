@@ -328,6 +328,7 @@ pre code {
   padding: 8px;
   border-radius: 3px;
   cursor: grab;
+  user-select: none;
   display: flex;
   flex-direction: column;
   gap: 6px;
